@@ -1,0 +1,9 @@
+{
+  "name": "svaga-telegram-max-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Configurable Telegram-to-MAX message bridge",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node src/index.js", "check": "node --check src/index.js" }
+}
