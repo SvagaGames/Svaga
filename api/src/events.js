@@ -13,6 +13,10 @@ const load = (name) => JSON.parse(readFileSync(path.join(here, 'data', `${name}.
 
 export const EVENTS = Object.fromEntries(['tga2026', 'sgf2027'].map((id) => [id, load(id)]));
 
+// Completed events remain in the database so their predictions and achievements
+// are not lost, but they are no longer part of the public event experience.
+export const HIDDEN_PUBLIC_EVENTS = new Set(['tga2026']);
+
 // Dates the Creator set in the app (a show's date is announced months later than we add the event).
 const schedule = new Map();
 export async function loadSchedule() {
@@ -101,7 +105,7 @@ async function resolveGames(ev) {
 
 const eventOf = (req) => {
   const ev = Object.hasOwn(EVENTS, req.params.id) ? EVENTS[req.params.id] : null;
-  if (!ev) throw httpError(404, 'not_found');
+  if (!ev || HIDDEN_PUBLIC_EVENTS.has(ev.id)) throw httpError(404, 'not_found');
   return ev;
 };
 const catOf = (ev, id) => {
@@ -178,7 +182,10 @@ async function checkAccuracy(ev) {
 /** The event for the home banner (null when nothing is on). */
 app.get('/v1/events/active', { preHandler: authenticate }, async (req) => {
   const now = Date.now();
-  const ev = Object.values(EVENTS).find((e) => { const w = windowOf(e); return confirmedOf(e) && now >= w.from && now < w.until; });
+  const ev = Object.values(EVENTS).find((e) => {
+    const w = windowOf(e);
+    return !HIDDEN_PUBLIC_EVENTS.has(e.id) && confirmedOf(e) && now >= w.from && now < w.until;
+  });
   if (!ev) return { event: null };
   const n = (await pool.query('SELECT count(*)::int AS n FROM event_predictions WHERE event = $1 AND user_id = $2', [ev.id, req.userId])).rows[0].n;
   const decided = (await pool.query('SELECT count(*)::int AS n FROM event_results WHERE event = $1', [ev.id])).rows[0].n;

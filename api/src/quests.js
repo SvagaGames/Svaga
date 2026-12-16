@@ -4,7 +4,7 @@
 // Tasks count what the player does inside the event window; achievements stay in the profile forever.
 import { app, pool, env, httpError, authenticate, requireCreator, notify, NAME_SQL, avatarVersion, CUSTOM_ID_BASE } from './core.js';
 import { igdbQuery, catalogConfigured } from './catalog.js';
-import { EVENTS, lockOf, ceremonyOf, confirmedOf, windowOf, loadSchedule } from './events.js';
+import { EVENTS, HIDDEN_PUBLIC_EVENTS, lockOf, ceremonyOf, confirmedOf, windowOf, loadSchedule } from './events.js';
 
 const MSK = 3 * 3600000;
 const DAY = 86400000;
@@ -224,6 +224,14 @@ function allNear(now = Date.now()) {
   return [...eventsOfYear(y - 1), ...eventsOfYear(y), ...eventsOfYear(y + 1)];
 }
 
+// Keep old quest records available for achievement history, but do not show
+// these pre-launch events in the public Events screen or allow opening them.
+export const HIDDEN_PUBLIC_QUESTS = new Set([
+  'jubilee-5-2026',  // Nintendo Wii
+  'jubilee-11-2026', // Xbox
+  'jubilee-9-2026',  // PlayStation 3
+]);
+
 /** Title of an event achievement for the profile list (null when unknown). */
 export function questAchievement(eventId, code) {
   const ev = questById(eventId);
@@ -429,6 +437,7 @@ async function predictionSummaries(userId) {
   const out = [];
   const now = Date.now();
   for (const ev of Object.values(EVENTS)) {
+    if (HIDDEN_PUBLIC_EVENTS.has(ev.id)) continue;
     const w = windowOf(ev);
     const confirmed = confirmedOf(ev);
     const lock = lockOf(ev).getTime();
@@ -451,12 +460,16 @@ app.get('/v1/quests', { preHandler: authenticate }, async (req) => {
   const now = Date.now();
   const mineEvents = new Set((await pool.query('SELECT DISTINCT event FROM event_achievements WHERE user_id = $1', [req.userId])).rows.map((r) => r.event));
   const evs = allNear(now).filter((e) => {
+    if (HIDDEN_PUBLIC_QUESTS.has(e.id)) return false;
     const ph = phaseOf(e, now);
     if (ph === 'active') return true;
     if (ph === 'upcoming') return e.startsAt - now < (e.kind === 'goal' ? 0 : 75 * DAY);
     return now - e.endsAt < 30 * DAY || mineEvents.has(e.id);
   });
-  const items = [...await Promise.all(evs.map((e) => summary(e, req.userId))), ...await predictionSummaries(req.userId)];
+  const items = [
+    ...await Promise.all(evs.map((e) => summary(e, req.userId))),
+    ...await predictionSummaries(req.userId),
+  ];
   const ord = { active: 0, upcoming: 1, ended: 2 };
   items.sort((a, b) => ord[a.phase] - ord[b.phase]
     || (a.phase === 'ended' ? new Date(b.endsAt ?? 0) - new Date(a.endsAt ?? 0) : new Date(a.startsAt ?? 8.64e15) - new Date(b.startsAt ?? 8.64e15)));
@@ -465,6 +478,7 @@ app.get('/v1/quests', { preHandler: authenticate }, async (req) => {
 
 app.get('/v1/quests/:id', { preHandler: authenticate }, async (req) => {
   await birthday();
+  if (HIDDEN_PUBLIC_QUESTS.has(String(req.params.id))) throw httpError(404, 'not_found');
   const ev = questById(String(req.params.id));
   if (!ev) throw httpError(404, 'not_found');
   const phase = phaseOf(ev);
