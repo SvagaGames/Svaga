@@ -4,6 +4,7 @@ import { app, pool, httpError, authenticate, authLimit, issueTokens, userState }
 
 const TOKEN = (process.env.MAX_BOT_TOKEN ?? '').trim();
 export const MAX_APP_URL = (process.env.MAX_APP_URL ?? '').trim();
+export const MAX_BOT_USERNAME = (process.env.MAX_BOT_USERNAME ?? '').trim().replace(/^@/, '');
 export const maxConfigured = () => Boolean(TOKEN);
 
 const safeEqualHex = (a, b) => {
@@ -71,7 +72,11 @@ async function signedIn(userId) {
   return { status: 'ok', user: { id: user.id, email: user.email, displayName: user.display_name, role: user.role }, ...(await issueTokens(user.id)) };
 }
 
-app.get('/v1/max/info', async () => ({ enabled: maxConfigured(), appUrl: MAX_APP_URL || null }));
+app.get('/v1/max/info', async () => ({
+  enabled: maxConfigured(),
+  appUrl: MAX_APP_URL || null,
+  botUsername: MAX_BOT_USERNAME || null,
+}));
 
 app.post('/v1/auth/max', authLimit, async (req) => {
   if (!TOKEN) throw httpError(503, 'max_off');
