@@ -1,0 +1,22 @@
+name: Telegram-MAX Bridge
+
+on:
+  push:
+    paths:
+      - "telegram-max-bridge/**"
+      - ".github/workflows/telegram-max-bridge.yml"
+  pull_request:
+    paths:
+      - "telegram-max-bridge/**"
+      - ".github/workflows/telegram-max-bridge.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: node --check telegram-max-bridge/src/index.js
