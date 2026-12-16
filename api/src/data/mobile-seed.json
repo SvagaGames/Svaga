@@ -1,0 +1,983 @@
+{
+ "_about": "Стартовый набор Java ME и Symbian (N-Gage). Сервер добавляет недостающие игры сам при запуске; удалённые Создателем больше не возвращаются.",
+ "games": [
+  {
+   "name": "Doom II RPG",
+   "year": 2009,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Role-playing (RPG)"
+   ],
+   "developers": [
+    "id Software"
+   ]
+  },
+  {
+   "name": "Orcs & Elves",
+   "year": 2006,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Role-playing (RPG)"
+   ],
+   "developers": [
+    "Fountainhead Entertainment"
+   ]
+  },
+  {
+   "name": "Orcs & Elves II",
+   "year": 2007,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Role-playing (RPG)"
+   ],
+   "developers": [
+    "Fountainhead Entertainment"
+   ]
+  },
+  {
+   "name": "Asphalt: Urban GT 2",
+   "year": 2005,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Asphalt 3: Street Rules",
+   "year": 2006,
+   "platformIds": [
+    8000001,
+    8000002
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Asphalt 4: Elite Racing",
+   "year": 2008,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Asphalt 5",
+   "year": 2009,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Asphalt 6: Adrenaline",
+   "year": 2010,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Prince of Persia: Warrior Within",
+   "year": 2004,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Platform"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Prince of Persia: The Two Thrones",
+   "year": 2005,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Platform"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Assassin's Creed",
+   "year": 2007,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Adventure"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Assassin's Creed II",
+   "year": 2009,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Adventure"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Tom Clancy's Splinter Cell",
+   "year": 2003,
+   "platformIds": [
+    8000001,
+    8000002
+   ],
+   "genres": [
+    "Adventure"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Tom Clancy's Splinter Cell: Pandora Tomorrow",
+   "year": 2004,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Adventure"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Tom Clancy's Splinter Cell: Chaos Theory",
+   "year": 2005,
+   "platformIds": [
+    8000001,
+    8000002
+   ],
+   "genres": [
+    "Adventure"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Tom Clancy's Splinter Cell: Double Agent",
+   "year": 2006,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Adventure"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Tom Clancy's Splinter Cell: Conviction",
+   "year": 2010,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Adventure"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Brothers in Arms: Earned in Blood",
+   "year": 2005,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Shooter"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Gangstar: Crime City",
+   "year": 2006,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Adventure"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Gangstar 2: Kings of L.A.",
+   "year": 2008,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Adventure"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "New York Nights: Success in the City",
+   "year": 2006,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Simulator"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Diamond Rush",
+   "year": 2006,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Puzzle"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Block Breaker Deluxe",
+   "year": 2006,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Arcade"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Block Breaker Deluxe 2",
+   "year": 2008,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Arcade"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Bubble Bash",
+   "year": 2007,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Puzzle"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Midnight Pool",
+   "year": 2005,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Sport"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Siberian Strike",
+   "year": 2006,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Shooter"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Rayman Raving Rabbids",
+   "year": 2006,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Platform"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Castle of Magic",
+   "year": 2007,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Platform"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Zombie Infection",
+   "year": 2010,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Shooter"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Real Football 2008",
+   "year": 2007,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Sport"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Real Football 2009",
+   "year": 2008,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Sport"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Real Football 2010",
+   "year": 2009,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Sport"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "The Sims 2",
+   "year": 2005,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Simulator"
+   ],
+   "developers": [
+    "EA Mobile"
+   ]
+  },
+  {
+   "name": "Need for Speed: Most Wanted",
+   "year": 2005,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "EA Mobile"
+   ]
+  },
+  {
+   "name": "Need for Speed: Carbon",
+   "year": 2006,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "EA Mobile"
+   ]
+  },
+  {
+   "name": "Need for Speed: ProStreet",
+   "year": 2007,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "EA Mobile"
+   ]
+  },
+  {
+   "name": "Need for Speed: Undercover",
+   "year": 2008,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "EA Mobile"
+   ]
+  },
+  {
+   "name": "Need for Speed: Shift",
+   "year": 2009,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "EA Mobile"
+   ]
+  },
+  {
+   "name": "Need for Speed: Hot Pursuit",
+   "year": 2010,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "EA Mobile"
+   ]
+  },
+  {
+   "name": "Ancient Empires",
+   "year": 2004,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Strategy"
+   ],
+   "developers": [
+    "Macrospace"
+   ]
+  },
+  {
+   "name": "Ancient Empires II",
+   "year": 2005,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Strategy"
+   ],
+   "developers": [
+    "Macrospace"
+   ]
+  },
+  {
+   "name": "Townsmen",
+   "year": 2004,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Strategy"
+   ],
+   "developers": [
+    "HandyGames"
+   ]
+  },
+  {
+   "name": "Tower Bloxx",
+   "year": 2005,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Puzzle"
+   ],
+   "developers": [
+    "Digital Chocolate"
+   ]
+  },
+  {
+   "name": "Galaxy on Fire",
+   "year": 2006,
+   "platformIds": [
+    8000001
+   ],
+   "genres": [
+    "Shooter"
+   ],
+   "developers": [
+    "Fishlabs"
+   ]
+  },
+  {
+   "name": "Sky Force",
+   "year": 2004,
+   "platformIds": [
+    8000001,
+    8000002
+   ],
+   "genres": [
+    "Shooter"
+   ],
+   "developers": [
+    "Infinite Dreams"
+   ]
+  },
+  {
+   "name": "Pathway to Glory: Ikusa Islands",
+   "year": 2005,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Strategy"
+   ],
+   "developers": [
+    "RedLynx"
+   ]
+  },
+  {
+   "name": "Pocket Kingdom: Own the World",
+   "year": 2004,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Role-playing (RPG)"
+   ],
+   "developers": [
+    "Sega"
+   ]
+  },
+  {
+   "name": "The Sims Bustin' Out",
+   "year": 2004,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Simulator"
+   ]
+  },
+  {
+   "name": "FIFA Football 2005",
+   "year": 2004,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Sport"
+   ],
+   "developers": [
+    "EA Sports"
+   ]
+  },
+  {
+   "name": "Tiger Woods PGA Tour 2004",
+   "year": 2003,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Sport"
+   ],
+   "developers": [
+    "EA Sports"
+   ]
+  },
+  {
+   "name": "Tom Clancy's Ghost Recon",
+   "year": 2003,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Shooter"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "The King of Fighters Extreme",
+   "year": 2005,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Fighting"
+   ],
+   "developers": [
+    "SNK Playmore"
+   ]
+  },
+  {
+   "name": "Worms World Party",
+   "year": 2005,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Strategy"
+   ],
+   "developers": [
+    "Team17"
+   ]
+  },
+  {
+   "name": "Atari Masterpieces Vol. I",
+   "year": 2005,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Arcade"
+   ]
+  },
+  {
+   "name": "Mile High Pinball",
+   "year": 2005,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Pinball"
+   ],
+   "developers": [
+    "Ideaworks3D"
+   ]
+  },
+  {
+   "name": "Snakes",
+   "year": 2005,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Arcade"
+   ],
+   "developers": [
+    "Nokia"
+   ]
+  },
+  {
+   "name": "Payload",
+   "year": 2004,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Racing"
+   ]
+  },
+  {
+   "name": "Glimmerati",
+   "year": 2005,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "Bugbear Entertainment"
+   ]
+  },
+  {
+   "name": "Spider-Man 2",
+   "year": 2004,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Platform"
+   ]
+  },
+  {
+   "name": "Warhammer 40,000: Glory in Death",
+   "year": 2006,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Strategy"
+   ]
+  },
+  {
+   "name": "One",
+   "year": 2005,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Fighting"
+   ],
+   "developers": [
+    "Digital Legends Entertainment"
+   ]
+  },
+  {
+   "name": "High Seize",
+   "year": 2006,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Strategy"
+   ]
+  },
+  {
+   "name": "Civilization",
+   "year": 2005,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Strategy"
+   ],
+   "developers": [
+    "Activision"
+   ]
+  },
+  {
+   "name": "Xyanide",
+   "year": 2006,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Shooter"
+   ],
+   "developers": [
+    "Playlogic"
+   ]
+  },
+  {
+   "name": "System Rush",
+   "year": 2005,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "Ideaworks3D"
+   ]
+  },
+  {
+   "name": "Hooked On: Creatures of the Deep",
+   "year": 2008,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Simulator"
+   ],
+   "developers": [
+    "Infinite Dreams"
+   ]
+  },
+  {
+   "name": "Space Impact: Kappa Base",
+   "year": 2008,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Shooter"
+   ],
+   "developers": [
+    "Nokia"
+   ]
+  },
+  {
+   "name": "Dance Fabulous",
+   "year": 2008,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Music"
+   ]
+  },
+  {
+   "name": "System Rush: Evolution",
+   "year": 2008,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Racing"
+   ],
+   "developers": [
+    "Ideaworks3D"
+   ]
+  },
+  {
+   "name": "Metal Gear Solid Mobile",
+   "year": 2008,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Adventure"
+   ],
+   "developers": [
+    "Ideaworks3D"
+   ]
+  },
+  {
+   "name": "Reset Generation",
+   "year": 2008,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Strategy"
+   ],
+   "developers": [
+    "RedLynx"
+   ]
+  },
+  {
+   "name": "Snakes Subsonic",
+   "year": 2008,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Arcade"
+   ],
+   "developers": [
+    "Nokia"
+   ]
+  },
+  {
+   "name": "Global Race: Raging Thunder",
+   "year": 2008,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Racing"
+   ]
+  },
+  {
+   "name": "Midnight Pool 3D",
+   "year": 2008,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Sport"
+   ],
+   "developers": [
+    "Gameloft"
+   ]
+  },
+  {
+   "name": "Spore Origins",
+   "year": 2008,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Simulator"
+   ],
+   "developers": [
+    "EA Mobile"
+   ]
+  },
+  {
+   "name": "Star Wars: The Force Unleashed",
+   "year": 2008,
+   "platformIds": [
+    8000002
+   ],
+   "genres": [
+    "Adventure"
+   ]
+  }
+ ]
+}

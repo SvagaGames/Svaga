@@ -1,0 +1,228 @@
+{
+ "_about": "Хронология событий внутри игрового мира для серий, где она отличается от порядка выхода. keys — названия серии (коллекции или франшизы IGDB); games — игры по порядку сюжета, «Название|год», если названия повторяются. Создатель может задать или заменить порядок в панели «Отчёты».",
+ "orders": [
+  {
+   "keys": [
+    "Metal Gear"
+   ],
+   "games": [
+    "Metal Gear Solid 3: Snake Eater",
+    "Metal Gear Solid Delta: Snake Eater",
+    "Metal Gear Solid: Portable Ops",
+    "Metal Gear Solid: Peace Walker",
+    "Metal Gear Solid V: Ground Zeroes",
+    "Metal Gear Solid V: The Phantom Pain",
+    "Metal Gear",
+    "Metal Gear 2: Solid Snake",
+    "Metal Gear Solid",
+    "Metal Gear Solid: The Twin Snakes",
+    "Metal Gear Solid 2: Sons of Liberty",
+    "Metal Gear Solid 4: Guns of the Patriots",
+    "Metal Gear Rising: Revengeance"
+   ]
+  },
+  {
+   "keys": [
+    "Assassin's Creed"
+   ],
+   "games": [
+    "Assassin's Creed Odyssey",
+    "Assassin's Creed Origins",
+    "Assassin's Creed Mirage",
+    "Assassin's Creed Valhalla",
+    "Assassin's Creed",
+    "Assassin's Creed II",
+    "Assassin's Creed: Brotherhood",
+    "Assassin's Creed: Revelations",
+    "Assassin's Creed Shadows",
+    "Assassin's Creed IV: Black Flag",
+    "Assassin's Creed Rogue",
+    "Assassin's Creed III",
+    "Assassin's Creed III: Liberation",
+    "Assassin's Creed Unity",
+    "Assassin's Creed Syndicate"
+   ]
+  },
+  {
+   "keys": [
+    "Prince of Persia: The Sands of Time",
+    "Prince of Persia"
+   ],
+   "games": [
+    "Prince of Persia: The Sands of Time",
+    "Battles of Prince of Persia",
+    "Prince of Persia: The Forgotten Sands",
+    "Prince of Persia: Warrior Within",
+    "Prince of Persia: Revelations",
+    "Prince of Persia: The Two Thrones",
+    "Prince of Persia: Rival Swords"
+   ]
+  },
+  {
+   "keys": [
+    "Halo"
+   ],
+   "games": [
+    "Halo Wars",
+    "Halo: Reach",
+    "Halo: Combat Evolved",
+    "Halo: Combat Evolved Anniversary",
+    "Halo 2",
+    "Halo 3: ODST",
+    "Halo 3",
+    "Halo 4",
+    "Halo 5: Guardians",
+    "Halo Wars 2",
+    "Halo Infinite"
+   ]
+  },
+  {
+   "keys": [
+    "Resident Evil",
+    "Biohazard"
+   ],
+   "games": [
+    "Resident Evil Zero",
+    "Resident Evil|1996",
+    "Resident Evil|2002",
+    "Resident Evil 3: Nemesis",
+    "Resident Evil 3|2020",
+    "Resident Evil 2|1998",
+    "Resident Evil 2|2019",
+    "Resident Evil Code: Veronica",
+    "Resident Evil 4|2005",
+    "Resident Evil 4|2023",
+    "Resident Evil: Revelations",
+    "Resident Evil 5",
+    "Resident Evil: Revelations 2",
+    "Resident Evil 6",
+    "Resident Evil 7: Biohazard",
+    "Resident Evil Village"
+   ]
+  },
+  {
+   "keys": [
+    "Castlevania"
+   ],
+   "games": [
+    "Castlevania: Lament of Innocence",
+    "Castlevania III: Dracula's Curse",
+    "Castlevania: Curse of Darkness",
+    "Castlevania: The Adventure",
+    "Castlevania II: Belmont's Revenge",
+    "Castlevania|1986",
+    "Super Castlevania IV",
+    "Castlevania II: Simon's Quest",
+    "Castlevania: Harmony of Dissonance",
+    "Castlevania: Rondo of Blood",
+    "Castlevania: Dracula X Chronicles",
+    "Castlevania: Symphony of the Night",
+    "Castlevania: Order of Ecclesia",
+    "Castlevania: Bloodlines",
+    "Castlevania: Portrait of Ruin",
+    "Castlevania: Aria of Sorrow",
+    "Castlevania: Dawn of Sorrow"
+   ]
+  },
+  {
+   "keys": [
+    "God of War"
+   ],
+   "games": [
+    "God of War: Ascension",
+    "God of War: Chains of Olympus",
+    "God of War|2005",
+    "God of War: Ghost of Sparta",
+    "God of War II",
+    "God of War III",
+    "God of War|2018",
+    "God of War Ragnarök"
+   ]
+  },
+  {
+   "keys": [
+    "Uncharted"
+   ],
+   "games": [
+    "Uncharted: Golden Abyss",
+    "Uncharted: Drake's Fortune",
+    "Uncharted 2: Among Thieves",
+    "Uncharted 3: Drake's Deception",
+    "Uncharted 4: A Thief's End",
+    "Uncharted: The Lost Legacy"
+   ]
+  },
+  {
+   "keys": [
+    "Fallout"
+   ],
+   "games": [
+    "Fallout 76",
+    "Fallout",
+    "Fallout 2",
+    "Fallout Tactics: Brotherhood of Steel",
+    "Fallout 3",
+    "Fallout: New Vegas",
+    "Fallout 4"
+   ]
+  },
+  {
+   "keys": [
+    "The Elder Scrolls"
+   ],
+   "games": [
+    "The Elder Scrolls Online",
+    "The Elder Scrolls: Arena",
+    "The Elder Scrolls Adventures: Redguard",
+    "The Elder Scrolls II: Daggerfall",
+    "The Elder Scrolls III: Morrowind",
+    "The Elder Scrolls IV: Oblivion",
+    "The Elder Scrolls V: Skyrim"
+   ]
+  },
+  {
+   "keys": [
+    "Metroid"
+   ],
+   "games": [
+    "Metroid",
+    "Metroid: Zero Mission",
+    "Metroid Prime",
+    "Metroid Prime Hunters",
+    "Metroid Prime 2: Echoes",
+    "Metroid Prime 3: Corruption",
+    "Metroid II: Return of Samus",
+    "Metroid: Samus Returns",
+    "Super Metroid",
+    "Metroid: Other M",
+    "Metroid Fusion",
+    "Metroid Dread"
+   ]
+  },
+  {
+   "keys": [
+    "Batman: Arkham",
+    "Arkham"
+   ],
+   "games": [
+    "Batman: Arkham Origins",
+    "Batman: Arkham Origins Blackgate",
+    "Batman: Arkham Asylum",
+    "Batman: Arkham City",
+    "Batman: Arkham Knight"
+   ]
+  },
+  {
+   "keys": [
+    "Diablo"
+   ],
+   "games": [
+    "Diablo",
+    "Diablo II",
+    "Diablo Immortal",
+    "Diablo III",
+    "Diablo IV"
+   ]
+  }
+ ]
+}

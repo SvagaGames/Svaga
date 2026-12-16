@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+node_modules/
+coverage/
+*.log
+*.dump
+*.sql.gz
+*.backup
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+.DS_Store

@@ -1,0 +1,1407 @@
+{
+ "id": "tga2026",
+ "series": "awards",
+ "year": 2026,
+ "title": "The Game Awards 2026",
+ "subtitle": "Предскажи победителей и собери достижения",
+ "subtitleEn": "Predict the winners and collect achievements",
+ "place": "Peacock Theater, Лос-Анджелес",
+ "lockAt": "2026-12-10T17:00:00Z",
+ "ceremonyAt": "2026-12-11T00:30:00Z",
+ "showUntil": "2027-01-15T00:00:00Z",
+ "sources": [
+  "https://www.gematsu.com/2026/11/the-game-awards-2026-nominees-announced",
+  "https://www.gamingamigos.com/post/tga-2026-players-voice-nominees"
+ ],
+ "categories": [
+  {
+   "id": "goty",
+   "name": "Игра года",
+   "nameEn": "Game of the Year",
+   "points": 10,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "goty-1",
+     "name": "007 First Light",
+     "studio": "IO Interactive",
+     "game": "007 First Light"
+    },
+    {
+     "id": "goty-2",
+     "name": "CONTROL Resonant",
+     "studio": "Remedy Entertainment",
+     "game": "CONTROL Resonant"
+    },
+    {
+     "id": "goty-3",
+     "name": "Grand Theft Auto VI",
+     "studio": "Rockstar North / Rockstar Games",
+     "game": "Grand Theft Auto VI"
+    },
+    {
+     "id": "goty-4",
+     "name": "The Legend of Zelda: Ocarina of Time",
+     "studio": "Nintendo EPD / Nintendo",
+     "game": "The Legend of Zelda: Ocarina of Time"
+    },
+    {
+     "id": "goty-5",
+     "name": "Phantom Blade Zero",
+     "studio": "S-GAME",
+     "game": "Phantom Blade Zero"
+    },
+    {
+     "id": "goty-6",
+     "name": "Resident Evil Requiem",
+     "studio": "Capcom",
+     "game": "Resident Evil Requiem"
+    }
+   ]
+  },
+  {
+   "id": "direction",
+   "name": "Лучшая режиссура",
+   "nameEn": "Best Game Direction",
+   "points": 3,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "direction-1",
+     "name": "CONTROL Resonant",
+     "studio": "Remedy Entertainment",
+     "game": "CONTROL Resonant"
+    },
+    {
+     "id": "direction-2",
+     "name": "Grand Theft Auto VI",
+     "studio": "Rockstar North / Rockstar Games",
+     "game": "Grand Theft Auto VI"
+    },
+    {
+     "id": "direction-3",
+     "name": "Phantom Blade Zero",
+     "studio": "S-GAME",
+     "game": "Phantom Blade Zero"
+    },
+    {
+     "id": "direction-4",
+     "name": "PRAGMATA",
+     "studio": "Capcom",
+     "game": "PRAGMATA"
+    },
+    {
+     "id": "direction-5",
+     "name": "Resident Evil Requiem",
+     "studio": "Capcom",
+     "game": "Resident Evil Requiem"
+    }
+   ]
+  },
+  {
+   "id": "narrative",
+   "name": "Лучший сюжет",
+   "nameEn": "Best Narrative",
+   "points": 3,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "narrative-1",
+     "name": "007 First Light",
+     "studio": "IO Interactive",
+     "game": "007 First Light"
+    },
+    {
+     "id": "narrative-2",
+     "name": "The Blood of Dawnwalker",
+     "studio": "Rebel Wolves / Bandai Namco",
+     "game": "The Blood of Dawnwalker"
+    },
+    {
+     "id": "narrative-3",
+     "name": "CONTROL Resonant",
+     "studio": "Remedy Entertainment",
+     "game": "CONTROL Resonant"
+    },
+    {
+     "id": "narrative-4",
+     "name": "Grand Theft Auto VI",
+     "studio": "Rockstar North / Rockstar Games",
+     "game": "Grand Theft Auto VI"
+    },
+    {
+     "id": "narrative-5",
+     "name": "Resident Evil Requiem",
+     "studio": "Capcom",
+     "game": "Resident Evil Requiem"
+    }
+   ]
+  },
+  {
+   "id": "art",
+   "name": "Лучший арт-дизайн",
+   "nameEn": "Best Art Direction",
+   "points": 3,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "art-1",
+     "name": "CONTROL Resonant",
+     "studio": "Remedy Entertainment",
+     "game": "CONTROL Resonant"
+    },
+    {
+     "id": "art-2",
+     "name": "Grand Theft Auto VI",
+     "studio": "Rockstar North / Rockstar Games",
+     "game": "Grand Theft Auto VI"
+    },
+    {
+     "id": "art-3",
+     "name": "MOUSE: P.I. for Hire",
+     "studio": "Fumi Studios / Playside",
+     "game": "MOUSE: P.I. for Hire"
+    },
+    {
+     "id": "art-4",
+     "name": "The Legend of Zelda: Ocarina of Time",
+     "studio": "Nintendo EPD / Nintendo",
+     "game": "The Legend of Zelda: Ocarina of Time"
+    },
+    {
+     "id": "art-5",
+     "name": "Phantom Blade Zero",
+     "studio": "S-GAME",
+     "game": "Phantom Blade Zero"
+    }
+   ]
+  },
+  {
+   "id": "music",
+   "name": "Лучшая музыка",
+   "nameEn": "Best Score and Music",
+   "points": 3,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "music-1",
+     "name": "Ace Combat 8: Wings of Theve",
+     "studio": "Bandai Namco Aces / Bandai Namco Entertainment",
+     "game": "Ace Combat 8: Wings of Theve"
+    },
+    {
+     "id": "music-2",
+     "name": "Grand Theft Auto VI",
+     "studio": "Rockstar North / Rockstar Games",
+     "game": "Grand Theft Auto VI"
+    },
+    {
+     "id": "music-3",
+     "name": "Mixtape",
+     "studio": "Beethoven & Dinosaur / Annapurna Interactive",
+     "game": "Mixtape"
+    },
+    {
+     "id": "music-4",
+     "name": "The Legend of Zelda: Ocarina of Time",
+     "studio": "Nintendo EPD / Nintendo",
+     "game": "The Legend of Zelda: Ocarina of Time"
+    },
+    {
+     "id": "music-5",
+     "name": "Phantom Blade Zero",
+     "studio": "S-GAME",
+     "game": "Phantom Blade Zero"
+    }
+   ]
+  },
+  {
+   "id": "audio",
+   "name": "Лучший звук",
+   "nameEn": "Best Audio Design",
+   "points": 3,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "audio-1",
+     "name": "Ace Combat 8: Wings of Theve",
+     "studio": "Bandai Namco Aces / Bandai Namco Entertainment",
+     "game": "Ace Combat 8: Wings of Theve"
+    },
+    {
+     "id": "audio-2",
+     "name": "CONTROL Resonant",
+     "studio": "Remedy Entertainment",
+     "game": "CONTROL Resonant"
+    },
+    {
+     "id": "audio-3",
+     "name": "Grand Theft Auto VI",
+     "studio": "Rockstar North / Rockstar Games",
+     "game": "Grand Theft Auto VI"
+    },
+    {
+     "id": "audio-4",
+     "name": "Resident Evil Requiem",
+     "studio": "Capcom",
+     "game": "Resident Evil Requiem"
+    },
+    {
+     "id": "audio-5",
+     "name": "Star Wars: Galactic Racer",
+     "studio": "Fuse Games / Secret Mode",
+     "game": "Star Wars: Galactic Racer"
+    }
+   ]
+  },
+  {
+   "id": "performance",
+   "name": "Лучшая актёрская игра",
+   "nameEn": "Best Performance",
+   "points": 3,
+   "kind": "person",
+   "nominees": [
+    {
+     "id": "performance-1",
+     "name": "Angela Sant'Albo",
+     "studio": "Resident Evil Requiem",
+     "game": "Resident Evil Requiem"
+    },
+    {
+     "id": "performance-2",
+     "name": "Liam McIntyre",
+     "studio": "Marvel's Wolverine",
+     "game": "Marvel's Wolverine"
+    },
+    {
+     "id": "performance-3",
+     "name": "Manni L. Perez",
+     "studio": "Grand Theft Auto VI",
+     "game": "Grand Theft Auto VI"
+    },
+    {
+     "id": "performance-4",
+     "name": "Patrick Gibson",
+     "studio": "007 First Light",
+     "game": "007 First Light"
+    },
+    {
+     "id": "performance-5",
+     "name": "Rahul Kohli",
+     "studio": "Saros",
+     "game": "Saros"
+    }
+   ]
+  },
+  {
+   "id": "access",
+   "name": "Инновации в доступности",
+   "nameEn": "Innovation in Accessibility",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "access-1",
+     "name": "Assassin's Creed Black Flag Resynced",
+     "studio": "Ubisoft Singapore / Ubisoft",
+     "game": "Assassin's Creed Black Flag Resynced"
+    },
+    {
+     "id": "access-2",
+     "name": "Forza Horizon 6",
+     "studio": "Playground Games / Xbox Game Studios",
+     "game": "Forza Horizon 6"
+    },
+    {
+     "id": "access-3",
+     "name": "Gears of War: E-Day",
+     "studio": "The Coalition / Xbox Game Studios",
+     "game": "Gears of War: E-Day"
+    },
+    {
+     "id": "access-4",
+     "name": "Marvel's Wolverine",
+     "studio": "Insomniac Games / Sony Interactive Entertainment",
+     "game": "Marvel's Wolverine"
+    },
+    {
+     "id": "access-5",
+     "name": "Rhythm Heaven Groove",
+     "studio": "Nintendo EPD / Nintendo",
+     "game": "Rhythm Heaven Groove"
+    }
+   ]
+  },
+  {
+   "id": "impact",
+   "name": "Игры, которые меняют мир",
+   "nameEn": "Games for Impact",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "impact-1",
+     "name": "Big Walk",
+     "studio": "House House / Panic",
+     "game": "Big Walk"
+    },
+    {
+     "id": "impact-2",
+     "name": "Cairn",
+     "studio": "The Game Bakers",
+     "game": "Cairn"
+    },
+    {
+     "id": "impact-3",
+     "name": "Forever Ago",
+     "studio": "Third Shift / Annapurna Interactive",
+     "game": "Forever Ago"
+    },
+    {
+     "id": "impact-4",
+     "name": "Life is Strange: Reunion",
+     "studio": "Deck Nine Games / Square Enix",
+     "game": "Life is Strange: Reunion"
+    },
+    {
+     "id": "impact-5",
+     "name": "Lily's World [XD]",
+     "studio": "SonderinEmily / Kwalee",
+     "game": "Lily's World [XD]"
+    },
+    {
+     "id": "impact-6",
+     "name": "Mixtape",
+     "studio": "Beethoven & Dinosaur / Annapurna Interactive",
+     "game": "Mixtape"
+    }
+   ]
+  },
+  {
+   "id": "ongoing",
+   "name": "Лучшая игра-сервис",
+   "nameEn": "Best Ongoing Game",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "ongoing-1",
+     "name": "ARC Raiders",
+     "studio": "Embark Studios",
+     "game": "ARC Raiders"
+    },
+    {
+     "id": "ongoing-2",
+     "name": "Final Fantasy XIV",
+     "studio": "Square Enix",
+     "game": "Final Fantasy XIV"
+    },
+    {
+     "id": "ongoing-3",
+     "name": "Fortnite",
+     "studio": "Epic Games",
+     "game": "Fortnite"
+    },
+    {
+     "id": "ongoing-4",
+     "name": "No Man's Sky",
+     "studio": "Hello Games",
+     "game": "No Man's Sky"
+    },
+    {
+     "id": "ongoing-5",
+     "name": "The Witcher 3: Wild Hunt",
+     "studio": "CD Projekt RED",
+     "game": "The Witcher 3: Wild Hunt"
+    }
+   ]
+  },
+  {
+   "id": "community",
+   "name": "Лучшая поддержка сообщества",
+   "nameEn": "Best Community Support",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "community-1",
+     "name": "Crimson Desert",
+     "studio": "Pearl Abyss",
+     "game": "Crimson Desert"
+    },
+    {
+     "id": "community-2",
+     "name": "Helldivers 2",
+     "studio": "Arrowhead Game Studios / Sony Interactive Entertainment",
+     "game": "Helldivers 2"
+    },
+    {
+     "id": "community-3",
+     "name": "No Man's Sky",
+     "studio": "Hello Games",
+     "game": "No Man's Sky"
+    },
+    {
+     "id": "community-4",
+     "name": "The Witcher 3: Wild Hunt",
+     "studio": "CD Projekt RED",
+     "game": "The Witcher 3: Wild Hunt"
+    },
+    {
+     "id": "community-5",
+     "name": "Warframe",
+     "studio": "Digital Extremes",
+     "game": "Warframe"
+    }
+   ]
+  },
+  {
+   "id": "indie",
+   "name": "Лучшая инди-игра",
+   "nameEn": "Best Independent Game",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "indie-1",
+     "name": "Big Walk",
+     "studio": "House House / Panic",
+     "game": "Big Walk"
+    },
+    {
+     "id": "indie-2",
+     "name": "Cairn",
+     "studio": "The Game Bakers",
+     "game": "Cairn"
+    },
+    {
+     "id": "indie-3",
+     "name": "Denshattack!",
+     "studio": "Undercoders / Fireshine Games",
+     "game": "Denshattack!"
+    },
+    {
+     "id": "indie-4",
+     "name": "Mewgenics!",
+     "studio": "Edmund McMillen / Tyler Glaiel",
+     "game": "Mewgenics!"
+    },
+    {
+     "id": "indie-5",
+     "name": "Mina the Hollower",
+     "studio": "Yacht Club Games",
+     "game": "Mina the Hollower"
+    }
+   ]
+  },
+  {
+   "id": "debut",
+   "name": "Лучший инди-дебют",
+   "nameEn": "Best Debut Indie Game",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "debut-1",
+     "name": "Dressmaker",
+     "studio": "Cozy Lives / Free Lives",
+     "game": "Dressmaker"
+    },
+    {
+     "id": "debut-2",
+     "name": "Esoteric Ebb",
+     "studio": "Christoffer Bodegård / Raw Fury",
+     "game": "Esoteric Ebb"
+    },
+    {
+     "id": "debut-3",
+     "name": "Orbitals",
+     "studio": "Shapefarm / Kepler Interactive",
+     "game": "Orbitals"
+    },
+    {
+     "id": "debut-4",
+     "name": "REPLACED",
+     "studio": "Sad Cat Studios / Thunderful Games",
+     "game": "REPLACED"
+    },
+    {
+     "id": "debut-5",
+     "name": "Silver Pines",
+     "studio": "Wych Elm / Team17",
+     "game": "Silver Pines"
+    }
+   ]
+  },
+  {
+   "id": "mobile",
+   "name": "Лучшая мобильная игра",
+   "nameEn": "Best Mobile Game",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "mobile-1",
+     "name": "Arknights: Endfield",
+     "studio": "Hypergryph / GRYPHLINE",
+     "game": "Arknights: Endfield"
+    },
+    {
+     "id": "mobile-2",
+     "name": "Monster Hunter Outlanders",
+     "studio": "TiMi Studio Group / Level Infinite",
+     "game": "Monster Hunter Outlanders"
+    },
+    {
+     "id": "mobile-3",
+     "name": "Neverness to Everness",
+     "studio": "Hotta Studio / Perfect World Games",
+     "game": "Neverness to Everness"
+    },
+    {
+     "id": "mobile-4",
+     "name": "Pokémon Champions",
+     "studio": "The Pokémon Works / The Pokémon Company",
+     "game": "Pokémon Champions"
+    },
+    {
+     "id": "mobile-5",
+     "name": "Where Winds Meet",
+     "studio": "Everstone Studios / NetEase Games",
+     "game": "Where Winds Meet"
+    }
+   ]
+  },
+  {
+   "id": "vr",
+   "name": "Лучшая VR/AR-игра",
+   "nameEn": "Best VR / AR",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "vr-1",
+     "name": "Forefront",
+     "studio": "Triangle Factory",
+     "game": "Forefront"
+    },
+    {
+     "id": "vr-2",
+     "name": "Into the Radius 2",
+     "studio": "CM Immersive",
+     "game": "Into the Radius 2"
+    },
+    {
+     "id": "vr-3",
+     "name": "Little Nightmares VR: Altered Echoes",
+     "studio": "ICONIK / Bandai Namco Entertainment",
+     "game": "Little Nightmares VR: Altered Echoes"
+    },
+    {
+     "id": "vr-4",
+     "name": "Teenage Mutant Ninja Turtles: Empire City",
+     "studio": "Cortopia Studios / Beyond Frames",
+     "game": "Teenage Mutant Ninja Turtles: Empire City"
+    },
+    {
+     "id": "vr-5",
+     "name": "Thief VR: Legacy of Shadow",
+     "studio": "Maze Theory / Vertigo Games",
+     "game": "Thief VR: Legacy of Shadow"
+    }
+   ]
+  },
+  {
+   "id": "action",
+   "name": "Лучший экшен",
+   "nameEn": "Best Action Game",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "action-1",
+     "name": "Ace Combat 8: Wings of Theve",
+     "studio": "Bandai Namco Aces / Bandai Namco Entertainment",
+     "game": "Ace Combat 8: Wings of Theve"
+    },
+    {
+     "id": "action-2",
+     "name": "Gears of War: E-Day",
+     "studio": "The Coalition / Xbox Game Studios",
+     "game": "Gears of War: E-Day"
+    },
+    {
+     "id": "action-3",
+     "name": "Onimusha: Way of the Sword",
+     "studio": "Capcom",
+     "game": "Onimusha: Way of the Sword"
+    },
+    {
+     "id": "action-4",
+     "name": "Phantom Blade Zero",
+     "studio": "S-GAME",
+     "game": "Phantom Blade Zero"
+    },
+    {
+     "id": "action-5",
+     "name": "Saros",
+     "studio": "Housemarque / Sony Interactive Entertainment",
+     "game": "Saros"
+    }
+   ]
+  },
+  {
+   "id": "adventure",
+   "name": "Лучший приключенческий экшен",
+   "nameEn": "Best Action / Adventure",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "adventure-1",
+     "name": "007 First Light",
+     "studio": "IO Interactive",
+     "game": "007 First Light"
+    },
+    {
+     "id": "adventure-2",
+     "name": "CONTROL Resonant",
+     "studio": "Remedy Entertainment",
+     "game": "CONTROL Resonant"
+    },
+    {
+     "id": "adventure-3",
+     "name": "Grand Theft Auto VI",
+     "studio": "Rockstar North / Rockstar Games",
+     "game": "Grand Theft Auto VI"
+    },
+    {
+     "id": "adventure-4",
+     "name": "PRAGMATA",
+     "studio": "Capcom",
+     "game": "PRAGMATA"
+    },
+    {
+     "id": "adventure-5",
+     "name": "Resident Evil Requiem",
+     "studio": "Capcom",
+     "game": "Resident Evil Requiem"
+    },
+    {
+     "id": "adventure-6",
+     "name": "The Legend of Zelda: Ocarina of Time",
+     "studio": "Nintendo EPD / Nintendo",
+     "game": "The Legend of Zelda: Ocarina of Time"
+    }
+   ]
+  },
+  {
+   "id": "rpg",
+   "name": "Лучшая RPG",
+   "nameEn": "Best Role-Playing",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "rpg-1",
+     "name": "The Blood of Dawnwalker",
+     "studio": "Rebel Wolves / Bandai Namco",
+     "game": "The Blood of Dawnwalker"
+    },
+    {
+     "id": "rpg-2",
+     "name": "Final Fantasy Resonance",
+     "studio": "Lancarse / Square Enix",
+     "game": "Final Fantasy Resonance"
+    },
+    {
+     "id": "rpg-3",
+     "name": "Fire Emblem: Fortune's Weave",
+     "studio": "Intelligent Systems / Nintendo",
+     "game": "Fire Emblem: Fortune's Weave"
+    },
+    {
+     "id": "rpg-4",
+     "name": "Monster Hunter Stories 3: Twisted Reflection",
+     "studio": "Capcom",
+     "game": "Monster Hunter Stories 3: Twisted Reflection"
+    },
+    {
+     "id": "rpg-5",
+     "name": "Trails in the Sky 2nd Chapter",
+     "studio": "Nihon Falcom / GungHo Online Entertainment",
+     "game": "Trails in the Sky 2nd Chapter"
+    }
+   ]
+  },
+  {
+   "id": "fighting",
+   "name": "Лучший файтинг",
+   "nameEn": "Best Fighting",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "fighting-1",
+     "name": "2XKO",
+     "studio": "Riot Games",
+     "game": "2XKO"
+    },
+    {
+     "id": "fighting-2",
+     "name": "Avatar Legends: The Fighting Game",
+     "studio": "Gameplay Group / Paramount Games",
+     "game": "Avatar Legends: The Fighting Game"
+    },
+    {
+     "id": "fighting-3",
+     "name": "Invincible VS",
+     "studio": "Quarter Up / Skybound Games",
+     "game": "Invincible VS"
+    },
+    {
+     "id": "fighting-4",
+     "name": "MARVEL Tokon: Fighting Souls",
+     "studio": "Arc System Works / Sony Interactive Entertainment",
+     "game": "MARVEL Tokon: Fighting Souls"
+    },
+    {
+     "id": "fighting-5",
+     "name": "My Hero Academia: All's Justice",
+     "studio": "Byking / Bandai Namco Entertainment",
+     "game": "My Hero Academia: All's Justice"
+    }
+   ]
+  },
+  {
+   "id": "family",
+   "name": "Лучшая семейная игра",
+   "nameEn": "Best Family",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "family-1",
+     "name": "Big Walk",
+     "studio": "House House / Panic",
+     "game": "Big Walk"
+    },
+    {
+     "id": "family-2",
+     "name": "LEGO Batman: Legacy of the Dark Knight",
+     "studio": "TT Games / Warner Bros. Games",
+     "game": "LEGO Batman: Legacy of the Dark Knight"
+    },
+    {
+     "id": "family-3",
+     "name": "Nintendo Switch Sports Resort",
+     "studio": "Nintendo EPD / Nintendo",
+     "game": "Nintendo Switch Sports Resort"
+    },
+    {
+     "id": "family-4",
+     "name": "Pokémon Pokopia",
+     "studio": "Game Freak / Omega Force / Nintendo",
+     "game": "Pokémon Pokopia"
+    },
+    {
+     "id": "family-5",
+     "name": "Yoshi and the Mysterious Book",
+     "studio": "Good-Feel / Nintendo",
+     "game": "Yoshi and the Mysterious Book"
+    }
+   ]
+  },
+  {
+   "id": "strategy",
+   "name": "Лучший симулятор / стратегия",
+   "nameEn": "Best Simulation / Strategy",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "strategy-1",
+     "name": "Mewgenics!",
+     "studio": "Edmund McMillen / Tyler Glaiel",
+     "game": "Mewgenics!"
+    },
+    {
+     "id": "strategy-2",
+     "name": "Planet Zoo 2",
+     "studio": "Frontier Developments",
+     "game": "Planet Zoo 2"
+    },
+    {
+     "id": "strategy-3",
+     "name": "Pokémon Pokopia",
+     "studio": "Game Freak / Omega Force / Nintendo",
+     "game": "Pokémon Pokopia"
+    },
+    {
+     "id": "strategy-4",
+     "name": "Slay the Spire 2",
+     "studio": "Mega Crit",
+     "game": "Slay the Spire 2"
+    },
+    {
+     "id": "strategy-5",
+     "name": "Star Wars Zero Company",
+     "studio": "Bit Reactor / Electronic Arts",
+     "game": "Star Wars Zero Company"
+    }
+   ]
+  },
+  {
+   "id": "sports",
+   "name": "Лучшая спортивная / гоночная игра",
+   "nameEn": "Best Sports / Racing",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "sports-1",
+     "name": "EA Sports FC 27",
+     "studio": "EA Vancouver / EA Romania / EA Sports",
+     "game": "EA Sports FC 27"
+    },
+    {
+     "id": "sports-2",
+     "name": "Forza Horizon 6",
+     "studio": "Playground Games / Xbox Game Studios",
+     "game": "Forza Horizon 6"
+    },
+    {
+     "id": "sports-3",
+     "name": "Nintendo Switch Sports Resort",
+     "studio": "Nintendo EPD / Nintendo",
+     "game": "Nintendo Switch Sports Resort"
+    },
+    {
+     "id": "sports-4",
+     "name": "Screamer",
+     "studio": "Milestone",
+     "game": "Screamer"
+    },
+    {
+     "id": "sports-5",
+     "name": "Star Wars: Galactic Racer",
+     "studio": "Fuse Games / Secret Mode",
+     "game": "Star Wars: Galactic Racer"
+    }
+   ]
+  },
+  {
+   "id": "multiplayer",
+   "name": "Лучший мультиплеер",
+   "nameEn": "Best Multiplayer",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "multiplayer-1",
+     "name": "Big Walk",
+     "studio": "House House / Panic",
+     "game": "Big Walk"
+    },
+    {
+     "id": "multiplayer-2",
+     "name": "Call of Duty: Modern Warfare 4",
+     "studio": "Infinity Ward / Activision",
+     "game": "Call of Duty: Modern Warfare 4"
+    },
+    {
+     "id": "multiplayer-3",
+     "name": "Gears of War: E-Day",
+     "studio": "The Coalition / Xbox Game Studios",
+     "game": "Gears of War: E-Day"
+    },
+    {
+     "id": "multiplayer-4",
+     "name": "Marathon",
+     "studio": "Bungie",
+     "game": "Marathon"
+    },
+    {
+     "id": "multiplayer-5",
+     "name": "Meccha Chameleon",
+     "studio": "LEMORION",
+     "game": "Meccha Chameleon"
+    },
+    {
+     "id": "multiplayer-6",
+     "name": "Orbitals",
+     "studio": "Shapefarm / Kepler Interactive",
+     "game": "Orbitals"
+    }
+   ]
+  },
+  {
+   "id": "adaptation",
+   "name": "Лучшая экранизация",
+   "nameEn": "Best Adaptation",
+   "points": 2,
+   "kind": "adaptation",
+   "nominees": [
+    {
+     "id": "adaptation-1",
+     "name": "Cyberpunk: Edgerunners 2",
+     "studio": "Studio Trigger / CD Projekt RED / Netflix",
+     "game": "Cyberpunk 2077"
+    },
+    {
+     "id": "adaptation-2",
+     "name": "Fallout (сезон 2)",
+     "studio": "Kilter Films / Bethesda Softworks / Amazon MGM Studios",
+     "game": "Fallout"
+    },
+    {
+     "id": "adaptation-3",
+     "name": "Mortal Kombat II",
+     "studio": "New Line Cinema / Atomic Monster / Warner Bros. Pictures",
+     "game": "Mortal Kombat"
+    },
+    {
+     "id": "adaptation-4",
+     "name": "Resident Evil",
+     "studio": "Constantin / PlayStation Productions / Columbia Pictures",
+     "game": "Resident Evil"
+    },
+    {
+     "id": "adaptation-5",
+     "name": "The Super Mario Galaxy Movie",
+     "studio": "Illumination / Nintendo / Universal Pictures",
+     "game": "Super Mario Galaxy"
+    }
+   ]
+  },
+  {
+   "id": "ugc",
+   "name": "Лучшее пользовательское творение",
+   "nameEn": "Best User Creation",
+   "points": 2,
+   "kind": "ugc",
+   "nominees": [
+    {
+     "id": "ugc-1",
+     "name": "A Dream of Silence: Revamped",
+     "studio": "Lizardpunk — для Baldur's Gate III",
+     "game": "Baldur's Gate III"
+    },
+    {
+     "id": "ugc-2",
+     "name": "Create Aeronautics",
+     "studio": "Simulated Team — для Minecraft",
+     "game": "Minecraft"
+    },
+    {
+     "id": "ugc-3",
+     "name": "NoPixel V",
+     "studio": "NoPixel Studios — для Grand Theft Auto Online",
+     "game": "Grand Theft Auto Online"
+    },
+    {
+     "id": "ugc-4",
+     "name": "Star Wars Droid Tycoon",
+     "studio": "FOAD — для Fortnite",
+     "game": "Fortnite"
+    },
+    {
+     "id": "ugc-5",
+     "name": "TTK",
+     "studio": "Sable Digital — для Roblox",
+     "game": "Roblox"
+    }
+   ]
+  },
+  {
+   "id": "creator",
+   "name": "Автор контента года",
+   "nameEn": "Content Creator of the Year",
+   "points": 2,
+   "kind": "person",
+   "nominees": [
+    {
+     "id": "creator-1",
+     "name": "CDawg",
+     "studio": null,
+     "game": null
+    },
+    {
+     "id": "creator-2",
+     "name": "Cellbit",
+     "studio": null,
+     "game": null
+    },
+    {
+     "id": "creator-3",
+     "name": "iShowSpeed",
+     "studio": null,
+     "game": null
+    },
+    {
+     "id": "creator-4",
+     "name": "LilSimsie",
+     "studio": null,
+     "game": null
+    },
+    {
+     "id": "creator-5",
+     "name": "OhnePixel",
+     "studio": null,
+     "game": null
+    }
+   ]
+  },
+  {
+   "id": "esports_game",
+   "name": "Лучшая киберспортивная игра",
+   "nameEn": "Best Esports Game",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "esports_game-1",
+     "name": "Counter-Strike 2",
+     "studio": "Valve",
+     "game": "Counter-Strike 2"
+    },
+    {
+     "id": "esports_game-2",
+     "name": "Dota 2",
+     "studio": "Valve",
+     "game": "Dota 2"
+    },
+    {
+     "id": "esports_game-3",
+     "name": "League of Legends",
+     "studio": "Riot Games",
+     "game": "League of Legends"
+    },
+    {
+     "id": "esports_game-4",
+     "name": "Mobile Legends: Bang Bang",
+     "studio": "Moonton",
+     "game": "Mobile Legends: Bang Bang"
+    },
+    {
+     "id": "esports_game-5",
+     "name": "VALORANT",
+     "studio": "Riot Games",
+     "game": "VALORANT"
+    }
+   ]
+  },
+  {
+   "id": "esports_athlete",
+   "name": "Лучший киберспортсмен",
+   "nameEn": "Best Esports Athlete",
+   "points": 2,
+   "kind": "person",
+   "nominees": [
+    {
+     "id": "esports_athlete-1",
+     "name": "Chovy",
+     "studio": "Gen.G",
+     "game": null
+    },
+    {
+     "id": "esports_athlete-2",
+     "name": "Donk",
+     "studio": "Team Spirit",
+     "game": null
+    },
+    {
+     "id": "esports_athlete-3",
+     "name": "Erde",
+     "studio": "LOUD",
+     "game": null
+    },
+    {
+     "id": "esports_athlete-4",
+     "name": "Yatoro",
+     "studio": "Team Spirit",
+     "game": null
+    },
+    {
+     "id": "esports_athlete-5",
+     "name": "ZywOo",
+     "studio": "Team Vitality",
+     "game": null
+    }
+   ]
+  },
+  {
+   "id": "esports_team",
+   "name": "Лучшая киберспортивная команда",
+   "nameEn": "Best Esports Team",
+   "points": 2,
+   "kind": "team",
+   "nominees": [
+    {
+     "id": "esports_team-1",
+     "name": "Gen.G",
+     "studio": "League of Legends",
+     "game": null
+    },
+    {
+     "id": "esports_team-2",
+     "name": "LOUD",
+     "studio": "VALORANT",
+     "game": null
+    },
+    {
+     "id": "esports_team-3",
+     "name": "Team Falcons",
+     "studio": "Counter-Strike 2",
+     "game": null
+    },
+    {
+     "id": "esports_team-4",
+     "name": "Team Falcons",
+     "studio": "Rocket League",
+     "game": null
+    },
+    {
+     "id": "esports_team-5",
+     "name": "Team Spirit",
+     "studio": "Dota 2",
+     "game": null
+    },
+    {
+     "id": "esports_team-6",
+     "name": "Team Vitality",
+     "studio": "Counter-Strike 2",
+     "game": null
+    }
+   ]
+  },
+  {
+   "id": "anticipated",
+   "name": "Самая ожидаемая игра",
+   "nameEn": "Most Anticipated Game",
+   "points": 2,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "anticipated-1",
+     "name": "Fable",
+     "studio": "Playground Games / Xbox Game Studios",
+     "game": "Fable"
+    },
+    {
+     "id": "anticipated-2",
+     "name": "Final Fantasy VII Revelation",
+     "studio": "Square Enix",
+     "game": "Final Fantasy VII Revelation"
+    },
+    {
+     "id": "anticipated-3",
+     "name": "God of War Laufey",
+     "studio": "Santa Monica Studio / Sony Interactive Entertainment",
+     "game": "God of War Laufey"
+    },
+    {
+     "id": "anticipated-4",
+     "name": "Resident Evil Veronica",
+     "studio": "Capcom",
+     "game": "Resident Evil Veronica"
+    },
+    {
+     "id": "anticipated-5",
+     "name": "The Witcher IV",
+     "studio": "CD Projekt RED",
+     "game": "The Witcher IV"
+    }
+   ]
+  },
+  {
+   "id": "players_voice",
+   "name": "Выбор игроков (Players' Voice)",
+   "nameEn": "Players' Voice",
+   "points": 5,
+   "kind": "game",
+   "nominees": [
+    {
+     "id": "players_voice-1",
+     "name": "007 First Light",
+     "studio": null,
+     "game": "007 First Light"
+    },
+    {
+     "id": "players_voice-2",
+     "name": "Ace Combat 8: Wings of Theve",
+     "studio": null,
+     "game": "Ace Combat 8: Wings of Theve"
+    },
+    {
+     "id": "players_voice-3",
+     "name": "ARC Raiders",
+     "studio": null,
+     "game": "ARC Raiders"
+    },
+    {
+     "id": "players_voice-4",
+     "name": "Big Walk",
+     "studio": null,
+     "game": "Big Walk"
+    },
+    {
+     "id": "players_voice-5",
+     "name": "Call of Duty: Modern Warfare 4",
+     "studio": null,
+     "game": "Call of Duty: Modern Warfare 4"
+    },
+    {
+     "id": "players_voice-6",
+     "name": "CONTROL Resonant",
+     "studio": null,
+     "game": "CONTROL Resonant"
+    },
+    {
+     "id": "players_voice-7",
+     "name": "Crimson Desert",
+     "studio": null,
+     "game": "Crimson Desert"
+    },
+    {
+     "id": "players_voice-8",
+     "name": "Fire Emblem: Fortune's Weave",
+     "studio": null,
+     "game": "Fire Emblem: Fortune's Weave"
+    },
+    {
+     "id": "players_voice-9",
+     "name": "Fortnite",
+     "studio": null,
+     "game": "Fortnite"
+    },
+    {
+     "id": "players_voice-10",
+     "name": "Forza Horizon 6",
+     "studio": null,
+     "game": "Forza Horizon 6"
+    },
+    {
+     "id": "players_voice-11",
+     "name": "Gears of War: E-Day",
+     "studio": null,
+     "game": "Gears of War: E-Day"
+    },
+    {
+     "id": "players_voice-12",
+     "name": "Genshin Impact",
+     "studio": null,
+     "game": "Genshin Impact"
+    },
+    {
+     "id": "players_voice-13",
+     "name": "Grand Theft Auto VI",
+     "studio": null,
+     "game": "Grand Theft Auto VI"
+    },
+    {
+     "id": "players_voice-14",
+     "name": "Helldivers 2",
+     "studio": null,
+     "game": "Helldivers 2"
+    },
+    {
+     "id": "players_voice-15",
+     "name": "Mewgenics!",
+     "studio": null,
+     "game": "Mewgenics!"
+    },
+    {
+     "id": "players_voice-16",
+     "name": "Mina the Hollower",
+     "studio": null,
+     "game": "Mina the Hollower"
+    },
+    {
+     "id": "players_voice-17",
+     "name": "No Man's Sky",
+     "studio": null,
+     "game": "No Man's Sky"
+    },
+    {
+     "id": "players_voice-18",
+     "name": "Phantom Blade Zero",
+     "studio": null,
+     "game": "Phantom Blade Zero"
+    },
+    {
+     "id": "players_voice-19",
+     "name": "Pokémon Pokopia",
+     "studio": null,
+     "game": "Pokémon Pokopia"
+    },
+    {
+     "id": "players_voice-20",
+     "name": "PRAGMATA",
+     "studio": null,
+     "game": "PRAGMATA"
+    },
+    {
+     "id": "players_voice-21",
+     "name": "Queen's Domain",
+     "studio": null,
+     "game": "Queen's Domain"
+    },
+    {
+     "id": "players_voice-22",
+     "name": "Resident Evil Requiem",
+     "studio": null,
+     "game": "Resident Evil Requiem"
+    },
+    {
+     "id": "players_voice-23",
+     "name": "Saros",
+     "studio": null,
+     "game": "Saros"
+    },
+    {
+     "id": "players_voice-24",
+     "name": "Star Wars: Galactic Racer",
+     "studio": null,
+     "game": "Star Wars: Galactic Racer"
+    },
+    {
+     "id": "players_voice-25",
+     "name": "The Blood of Dawnwalker",
+     "studio": null,
+     "game": "The Blood of Dawnwalker"
+    },
+    {
+     "id": "players_voice-26",
+     "name": "The Legend of Zelda: Ocarina of Time",
+     "studio": null,
+     "game": "The Legend of Zelda: Ocarina of Time"
+    },
+    {
+     "id": "players_voice-27",
+     "name": "Trails in the Sky 2nd Chapter",
+     "studio": null,
+     "game": "Trails in the Sky 2nd Chapter"
+    },
+    {
+     "id": "players_voice-28",
+     "name": "Warframe",
+     "studio": null,
+     "game": "Warframe"
+    },
+    {
+     "id": "players_voice-29",
+     "name": "World of Warcraft: Forever",
+     "studio": null,
+     "game": "World of Warcraft: Forever"
+    },
+    {
+     "id": "players_voice-30",
+     "name": "Wuthering Waves",
+     "studio": null,
+     "game": "Wuthering Waves"
+    }
+   ]
+  }
+ ]
+}

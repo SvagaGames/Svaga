@@ -1,0 +1,317 @@
+{
+ "id": "sgf2027",
+ "series": "show",
+ "year": 2027,
+ "title": "Summer Game Fest 2027",
+ "subtitle": "Угадай, что покажут на летнем шоу",
+ "subtitleEn": "Guess what the summer show reveals",
+ "place": "Лос-Анджелес",
+ "mainCategory": "omt",
+ "lockAt": "2027-06-04T21:00:00Z",
+ "ceremonyAt": "2027-06-04T21:00:00Z",
+ "dateConfirmed": false,
+ "showDays": 30,
+ "categories": [
+  {
+   "id": "omt",
+   "name": "Будет ли в конце шоу «one more thing»?",
+   "nameEn": "Will the show end with a \"one more thing\"?",
+   "points": 3,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "omt-1",
+     "name": "Да",
+     "nameEn": "Yes"
+    },
+    {
+     "id": "omt-2",
+     "name": "Нет",
+     "nameEn": "No"
+    }
+   ]
+  },
+  {
+   "id": "shadow",
+   "name": "Выйдет ли игра «прямо сейчас» (shadow drop)?",
+   "nameEn": "Will a game shadow-drop during the show?",
+   "points": 2,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "shadow-1",
+     "name": "Да",
+     "nameEn": "Yes"
+    },
+    {
+     "id": "shadow-2",
+     "name": "Нет",
+     "nameEn": "No"
+    }
+   ]
+  },
+  {
+   "id": "retro",
+   "name": "Анонсируют ли ремейк или ремастер игры, вышедшей до 2000 года?",
+   "nameEn": "Will a remake or remaster of a pre-2000 game be announced?",
+   "points": 2,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "retro-1",
+     "name": "Да",
+     "nameEn": "Yes"
+    },
+    {
+     "id": "retro-2",
+     "name": "Нет",
+     "nameEn": "No"
+    }
+   ]
+  },
+  {
+   "id": "kojima",
+   "name": "Покажут ли новую игру Хидэо Кодзимы?",
+   "nameEn": "Will a new Hideo Kojima game be shown?",
+   "points": 1,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "kojima-1",
+     "name": "Да",
+     "nameEn": "Yes"
+    },
+    {
+     "id": "kojima-2",
+     "name": "Нет",
+     "nameEn": "No"
+    }
+   ]
+  },
+  {
+   "id": "capcom",
+   "name": "Анонсируют ли новую игру Capcom?",
+   "nameEn": "Will Capcom announce a new game?",
+   "points": 1,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "capcom-1",
+     "name": "Да",
+     "nameEn": "Yes"
+    },
+    {
+     "id": "capcom-2",
+     "name": "Нет",
+     "nameEn": "No"
+    }
+   ]
+  },
+  {
+   "id": "fromsoft",
+   "name": "Покажут ли новую игру FromSoftware?",
+   "nameEn": "Will a new FromSoftware game be shown?",
+   "points": 2,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "fromsoft-1",
+     "name": "Да",
+     "nameEn": "Yes"
+    },
+    {
+     "id": "fromsoft-2",
+     "name": "Нет",
+     "nameEn": "No"
+    }
+   ]
+  },
+  {
+   "id": "sonic",
+   "name": "Покажут ли новую игру про Соника?",
+   "nameEn": "Will a new Sonic game be shown?",
+   "points": 1,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "sonic-1",
+     "name": "Да",
+     "nameEn": "Yes"
+    },
+    {
+     "id": "sonic-2",
+     "name": "Нет",
+     "nameEn": "No"
+    }
+   ]
+  },
+  {
+   "id": "ff",
+   "name": "Будет ли анонс по серии Final Fantasy?",
+   "nameEn": "Will there be a Final Fantasy announcement?",
+   "points": 1,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "ff-1",
+     "name": "Да",
+     "nameEn": "Yes"
+    },
+    {
+     "id": "ff-2",
+     "name": "Нет",
+     "nameEn": "No"
+    }
+   ]
+  },
+  {
+   "id": "celebrity",
+   "name": "Выйдет ли на сцену звезда кино или музыки?",
+   "nameEn": "Will a film or music star appear on stage?",
+   "points": 1,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "celebrity-1",
+     "name": "Да",
+     "nameEn": "Yes"
+    },
+    {
+     "id": "celebrity-2",
+     "name": "Нет",
+     "nameEn": "No"
+    }
+   ]
+  },
+  {
+   "id": "horror",
+   "name": "Будет ли хоррор среди первых трёх трейлеров?",
+   "nameEn": "Will a horror game be among the first three trailers?",
+   "points": 1,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "horror-1",
+     "name": "Да",
+     "nameEn": "Yes"
+    },
+    {
+     "id": "horror-2",
+     "name": "Нет",
+     "nameEn": "No"
+    }
+   ]
+  },
+  {
+   "id": "closer",
+   "name": "Чья игра закроет шоу?",
+   "nameEn": "Whose game will close the show?",
+   "points": 3,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "closer-1",
+     "name": "Крупный японский издатель",
+     "nameEn": "Big Japanese publisher"
+    },
+    {
+     "id": "closer-2",
+     "name": "Крупный западный издатель",
+     "nameEn": "Big Western publisher"
+    },
+    {
+     "id": "closer-3",
+     "name": "Sony, Microsoft или Nintendo",
+     "nameEn": "Sony, Microsoft or Nintendo"
+    },
+    {
+     "id": "closer-4",
+     "name": "Инди-студия",
+     "nameEn": "Indie studio"
+    }
+   ]
+  },
+  {
+   "id": "genre",
+   "name": "Какой жанр у игры, которая закроет шоу?",
+   "nameEn": "What genre is the game that closes the show?",
+   "points": 2,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "genre-1",
+     "name": "Экшен или слэшер",
+     "nameEn": "Action or hack and slash"
+    },
+    {
+     "id": "genre-2",
+     "name": "Ролевая игра",
+     "nameEn": "RPG"
+    },
+    {
+     "id": "genre-3",
+     "name": "Шутер",
+     "nameEn": "Shooter"
+    },
+    {
+     "id": "genre-4",
+     "name": "Хоррор",
+     "nameEn": "Horror"
+    },
+    {
+     "id": "genre-5",
+     "name": "Другое",
+     "nameEn": "Other"
+    }
+   ]
+  },
+  {
+   "id": "length",
+   "name": "Сколько продлится шоу?",
+   "nameEn": "How long will the show run?",
+   "points": 2,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "length-1",
+     "name": "Меньше 2 часов",
+     "nameEn": "Under 2 hours"
+    },
+    {
+     "id": "length-2",
+     "name": "От 2 до 2,5 часов",
+     "nameEn": "2 to 2.5 hours"
+    },
+    {
+     "id": "length-3",
+     "name": "Дольше 2,5 часа",
+     "nameEn": "Over 2.5 hours"
+    }
+   ]
+  },
+  {
+   "id": "dates",
+   "name": "Сколько игр получат точную дату выхода?",
+   "nameEn": "How many games will get an exact release date?",
+   "points": 2,
+   "kind": "option",
+   "nominees": [
+    {
+     "id": "dates-1",
+     "name": "До 5",
+     "nameEn": "Up to 5"
+    },
+    {
+     "id": "dates-2",
+     "name": "От 6 до 10",
+     "nameEn": "6 to 10"
+    },
+    {
+     "id": "dates-3",
+     "name": "Больше 10",
+     "nameEn": "More than 10"
+    }
+   ]
+  }
+ ]
+}
