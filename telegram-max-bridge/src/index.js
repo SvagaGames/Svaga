@@ -61,7 +61,7 @@ async function maxRequest(method, query, body) {
   const url = new URL(`${MAX}/${method}`);
   for (const [key, value] of Object.entries(query || {})) url.searchParams.set(key, String(value));
   return requestJson(url, {
-    method: body === undefined ? "GET" : "POST",
+    method: body === undefined ? (method === "uploads" ? "POST" : "GET") : "POST",
     headers: { Authorization: MAX_TOKEN, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
