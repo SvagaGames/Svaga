@@ -6,7 +6,8 @@
   "description": "Shared Svaga backend: Svaga ID, game catalog, library, achievements, Telegram and MAX Mini Apps",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.mjs"
   },
   "engines": {
     "node": ">=20"
