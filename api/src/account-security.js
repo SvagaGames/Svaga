@@ -164,7 +164,9 @@ export function registerAccountSecurity({ app, pool, env, httpError, authenticat
       await db.query('DELETE FROM users WHERE id = $1', [u.id]);
     });
     forgetState(req.userId);
-    await unlink(join(env.AVATAR_DIR, `${req.userId}.jpg`)).catch(() => {});
+    await unlink(join(env.AVATAR_DIR, `${req.userId}.jpg`)).catch((error) => {
+      if (error.code !== 'ENOENT') req.log?.warn({ err: error, userId: req.userId }, 'deleted account avatar cleanup failed');
+    });
     return { ok: true };
   });
 }

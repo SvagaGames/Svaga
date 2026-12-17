@@ -410,6 +410,8 @@ app.get('/v1/users/:id/avatar', { config: { rateLimit: { max: 600, timeWindow: '
   if (!UUID_RE.test(req.params.id)) throw httpError(404, 'not_found');
   let buf;
   try { buf = await readFile(join(AVATAR_DIR, `${req.params.id}.jpg`)); } catch { throw httpError(404, 'not_found'); }
+  // A file left behind after account deletion (e.g. disk permissions) must not be served.
+  if (!(await pool.query('SELECT 1 FROM users WHERE id = $1', [req.params.id])).rowCount) throw httpError(404, 'not_found');
   reply.header('Cache-Control', 'public, max-age=86400').type('image/jpeg');
   return buf;
 });

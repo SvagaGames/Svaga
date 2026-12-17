@@ -1,7 +1,5 @@
-// Account deletion (required by Google Play / RuStore), the physical collection, Steam library import.
-import { unlink } from 'node:fs/promises';
-import { join } from 'node:path';
-import { app, pool, env, httpError, authenticate, forgetState, touchActivity, intParam } from './core.js';
+// Physical collection and Steam library import. Account deletion belongs to account-security.js.
+import { app, pool, env, httpError, authenticate, touchActivity, intParam } from './core.js';
 import { igdbFirst, catalogConfigured } from './catalog.js';
 import { evaluate, evaluateLater } from './achievements.js';
 
@@ -10,16 +8,6 @@ const gameIdOf = (v) => {
   if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'invalid_game');
   return id;
 };
-
-// ---------- delete my account ----------
-app.delete('/v1/me', { preHandler: authenticate, config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (req) => {
-  if (req.body?.confirm !== 'DELETE') throw httpError(400, 'confirm_required');
-  if (req.role === 'creator') throw httpError(400, 'creator_cannot_delete');
-  await pool.query('DELETE FROM users WHERE id = $1', [req.userId]);
-  await unlink(join(env.AVATAR_DIR, `${req.userId}.jpg`)).catch(() => {});
-  forgetState(req.userId);
-  return { ok: true };
-});
 
 // ---------- collection: physical copies ----------
 const CONDITIONS = ['mint', 'good', 'fair', 'poor'];

@@ -163,3 +163,14 @@ test('startup schema never clears historical seasons, bingo, rewards or cosmetic
   assert.doesNotMatch(schema, /\b(?:DELETE\s+FROM|TRUNCATE\s+(?:TABLE\s+)?)\s*(?:season_progress|bingo_progress|achievement_events|notifications)\b/i);
   assert.doesNotMatch(schema, /\bUPDATE\s+users\s+SET\s+(?:badge|frame|profile_bg)\s*=/i);
 });
+
+test('only the account security module owns DELETE /v1/me and version metadata agrees', async () => {
+  const extras = await readFile(new URL('../src/extras.js', import.meta.url),'utf8');
+  const auth = await readFile(new URL('../src/account-security.js', import.meta.url),'utf8');
+  const pkg = JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
+  const lock = JSON.parse(await readFile(new URL('../package-lock.json',import.meta.url),'utf8'));
+  assert.doesNotMatch(extras,/app\.delete\(\s*['"]\/v1\/me['"]/);
+  assert.equal([...auth.matchAll(/app\.delete\(\s*['"]\/v1\/me['"]/g)].length,1);
+  assert.equal(pkg.version,lock.version);
+  assert.equal(pkg.version,lock.packages[''].version);
+});

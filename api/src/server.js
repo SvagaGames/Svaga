@@ -48,11 +48,12 @@ import { catalogConfigured, translationConfigured, refreshPlatformCounts, applyM
 import { ensureAvatarDir } from './social.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const apiVersion = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8')).version;
 
 app.get('/health', async () => {
   await pool.query('SELECT 1');
   return {
-    ok: true, service: 'svaga-archive-api', version: '1.0.0',
+    ok: true, service: 'svaga-archive-api', version: apiVersion,
     catalog: catalogConfigured(), translation: translationConfigured(), mail: mailConfigured(), oauth: providersEnabled(),
     steam: steamConfigured(), retroachievements: raConfigured(), mobygames: Boolean(env.MOBYGAMES_API_KEY), movies: tmdbConfigured(), vault: diskConfigured(), telegram: telegramConfigured(), max: maxConfigured(),
   };
