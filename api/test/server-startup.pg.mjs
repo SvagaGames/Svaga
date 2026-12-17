@@ -13,7 +13,7 @@ import { randomBytes } from 'node:crypto';
 const dbUrl = process.env.SVAGA_ACCOUNT_TEST_DB;
 const apiDir = fileURLToPath(new URL('../', import.meta.url));
 
-test('full API startup, unique secured deletion route, avatar cleanup and version', { skip: !dbUrl, timeout: 90000 }, async t => {
+test('full API startup, library synchronization, avatar cleanup and version', { skip: !dbUrl, timeout: 90000 }, async t => {
   const url = new URL(dbUrl);
   assert.equal(url.protocol, 'postgresql:');
   assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
@@ -107,6 +107,37 @@ test('full API startup, unique secured deletion route, avatar cleanup and versio
   await request('GET','/v1/me/collection',200,first.accessToken);
   const status = await request('GET','/v1/me/account/security',200,first.accessToken);
   assert.equal(status.hasPassword,true);
+  // Parallel writes from separate devices must merge disjoint fields, including the first insert.
+  const parallelGame = 8675309;
+  await Promise.all([
+    request('PUT','/v1/library/'+parallelGame,200,first.accessToken,{status:'playing'}),
+    request('PUT','/v1/library/'+parallelGame,200,first.accessToken,{rating:8}),
+    request('PUT','/v1/library/'+parallelGame,200,first.accessToken,{note:'offline note'}),
+    request('PUT','/v1/library/'+parallelGame,200,first.accessToken,{favorite:true}),
+  ]);
+  let library = (await request('GET','/v1/library',200,first.accessToken)).items;
+  const merged = library.find(item => item.gameId === parallelGame);
+  assert.equal(merged.status,'playing');
+  assert.equal(merged.rating,8);
+  assert.equal(merged.note,'offline note');
+  assert.equal(merged.favorite,true);
+  await request('DELETE','/v1/library/'+parallelGame,200,first.accessToken);
+  assert.equal((await request('GET','/v1/library',200,first.accessToken)).items.length,0);
+
+  // Exercise the legacy client contract (one full array) above the old 2,000-row ceiling.
+  // Seed using an isolated DB connection instead of thousands of HTTP requests.
+  const fixture = new pg.Pool({connectionString:dbUrl,connectionTimeoutMillis:5000});
+  try {
+    await fixture.query("INSERT INTO user_games(user_id,igdb_id,status,favorite) SELECT $1,n,CASE WHEN n % 2 = 0 THEN 'playing' ELSE 'backlog' END,n % 5 = 0 FROM generate_series(10001,12505) n",[firstId]);
+    await fixture.query("INSERT INTO user_games(user_id,igdb_id,status) VALUES($1,987654,'playing')",[secondId]);
+  } finally { await fixture.end(); }
+  library = (await request('GET','/v1/library',200,first.accessToken)).items;
+  assert.equal(library.length,2505);
+  assert.equal(new Set(library.map(item=>item.gameId)).size,2505);
+  assert.deepEqual(library.map(item=>item.gameId).sort((a,b)=>a-b),Array.from({length:2505},(_,i)=>10001+i));
+  assert.equal((await request('GET','/v1/library?status=playing',200,first.accessToken)).items.length,1252);
+  assert.equal((await request('GET','/v1/library?favorite=true',200,first.accessToken)).items.length,501);
+  assert.deepEqual((await request('GET','/v1/library',200,second.accessToken)).items.map(item=>item.gameId),[987654]);
   // A rejected deletion cannot remove an avatar; only the new password-protected route accepts the request.
   assert.equal((await request('DELETE','/v1/me',400,first.accessToken,{confirm:'DELETE',currentPassword:'incorrect'})).error,'invalid_credentials');
   assert.deepEqual(await readFile(firstFile),image);
@@ -123,5 +154,6 @@ test('full API startup, unique secured deletion route, avatar cleanup and versio
   assert.equal((await request('DELETE','/v1/me/avatar',200,second.accessToken)).avatarVersion,0);
   await assert.rejects(readFile(secondFile),{code:'ENOENT'});
   await request('GET','/v1/me/account/security',200,second.accessToken);
+  assert.deepEqual((await request('GET','/v1/library',200,second.accessToken)).items.map(item=>item.gameId),[987654]);
   assert.equal((await request('GET','/health',200)).ok,true);
 });

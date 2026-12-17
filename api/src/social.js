@@ -27,6 +27,21 @@ const libRow = (x) => ({
   updatedAt: x.updated_at, addedAt: x.added_at, completedAt: x.completed_at, completedOn: onJoined(x.completed_on), completedOnList: onList(x.completed_on),
 });
 
+// Serialize partial edits to the same game, even when its library row does not exist yet.
+async function withLibraryWriteLock(userId, gameId, work) {
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN');
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['library:' + userId + ':' + gameId]);
+    const result = await work(db);
+    await db.query('COMMIT');
+    return result;
+  } catch (error) {
+    await db.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally { db.release(); }
+}
+
 app.get('/v1/library', { preHandler: authenticate }, async (req) => {
   const { status, favorite } = req.query ?? {};
   const where = ['user_id = $1'];
@@ -39,68 +54,71 @@ app.get('/v1/library', { preHandler: authenticate }, async (req) => {
   if (favorite === 'true') where.push('favorite = true');
   const r = await pool.query(
     `SELECT igdb_id, status, rating, note, favorite, updated_at, added_at, completed_at, completed_on
-       FROM user_games WHERE ${where.join(' AND ')} ORDER BY updated_at DESC LIMIT 2000`, params);
+       FROM user_games WHERE ${where.join(' AND ')} ORDER BY updated_at DESC, igdb_id DESC`, params);
   return { items: r.rows.map(libRow) };
 });
 
 app.put('/v1/library/:gameId', { preHandler: authenticate }, async (req) => {
   const gameId = gameIdOf(req.params.gameId);
   const body = req.body ?? {};
-  const prev = (await pool.query(
-    'SELECT status, rating, note, favorite, added_at, completed_at, rated_at, completed_on FROM user_games WHERE user_id=$1 AND igdb_id=$2',
-    [req.userId, gameId])).rows[0];
-  const cur = prev ?? { status: null, rating: null, note: null, favorite: false, added_at: null, completed_at: null, rated_at: null, completed_on: null };
-  let { status, rating, note, favorite } = cur;
-  if ('status' in body) {
-    if (body.status !== null && !STATUSES.includes(body.status)) throw httpError(400, 'invalid_status');
-    status = body.status;
-  }
-  if ('rating' in body) {
-    if (body.rating !== null && !(Number.isInteger(body.rating) && body.rating >= 1 && body.rating <= 10)) throw httpError(400, 'invalid_rating');
-    rating = body.rating;
-  }
-  if ('note' in body) {
-    if (body.note !== null && (typeof body.note !== 'string' || body.note.length > 2000)) throw httpError(400, 'invalid_note');
-    note = body.note;
-  }
-  if ('favorite' in body) {
-    if (typeof body.favorite !== 'boolean') throw httpError(400, 'invalid_favorite');
-    favorite = body.favorite;
-  }
-  // the platform the game was completed on: games look very different on different systems
-  let completedOn = cur.completed_on;
-  if ('completedOn' in body) {
-    const raw = body.completedOn === null ? [] : Array.isArray(body.completedOn) ? body.completedOn : [body.completedOn];
-    if (raw.length > 12 || raw.some((x) => typeof x !== 'string' || !x.trim() || x.length > 80)) {
-      throw httpError(400, 'invalid_completed_on');
+  const result = await withLibraryWriteLock(req.userId, gameId, async (db) => {
+    const prev = (await db.query(
+      'SELECT status, rating, note, favorite, added_at, completed_at, rated_at, completed_on FROM user_games WHERE user_id=$1 AND igdb_id=$2 FOR UPDATE',
+      [req.userId, gameId])).rows[0];
+    const cur = prev ?? { status: null, rating: null, note: null, favorite: false, added_at: null, completed_at: null, rated_at: null, completed_on: null };
+    let { status, rating, note, favorite } = cur;
+    if ('status' in body) {
+      if (body.status !== null && !STATUSES.includes(body.status)) throw httpError(400, 'invalid_status');
+      status = body.status;
     }
-    const uniq = [...new Set(raw.map((x) => x.trim().replace(/\n/g, ' ')))];
-    completedOn = uniq.length ? uniq.join('\n') : null;
-  }
-  if (status !== 'completed') completedOn = null;
-  // the client may report when an offline change was really made
-  const at = Number(body.at);
-  const when = Number.isFinite(at) && at > 0 && at <= Date.now() + 60000 && at > Date.now() - 30 * 86400000 ? new Date(at) : new Date();
-  const inLib = status !== null || favorite;
-  const addedAt = cur.added_at ?? (inLib ? when : null);
-  const completedAt = status === 'completed' ? (cur.status === 'completed' && cur.completed_at ? cur.completed_at : when) : null;
-  const ratedAt = rating !== null ? (cur.rating === rating && cur.rated_at ? cur.rated_at : when) : null;
-  await pool.query(
-    `INSERT INTO user_games (user_id, igdb_id, status, rating, note, favorite, updated_at, added_at, completed_at, rated_at, completed_on)
-     VALUES ($1,$2,$3,$4,$5,$6, now(), $7, $8, $9, $10)
-     ON CONFLICT (user_id, igdb_id) DO UPDATE
-       SET status=EXCLUDED.status, rating=EXCLUDED.rating, note=EXCLUDED.note, favorite=EXCLUDED.favorite,
-           updated_at=now(), added_at=EXCLUDED.added_at, completed_at=EXCLUDED.completed_at, rated_at=EXCLUDED.rated_at,
-           completed_on=EXCLUDED.completed_on`,
-    [req.userId, gameId, status, rating, note, favorite, addedAt, completedAt, ratedAt, completedOn]);
+    if ('rating' in body) {
+      if (body.rating !== null && !(Number.isInteger(body.rating) && body.rating >= 1 && body.rating <= 10)) throw httpError(400, 'invalid_rating');
+      rating = body.rating;
+    }
+    if ('note' in body) {
+      if (body.note !== null && (typeof body.note !== 'string' || body.note.length > 2000)) throw httpError(400, 'invalid_note');
+      note = body.note;
+    }
+    if ('favorite' in body) {
+      if (typeof body.favorite !== 'boolean') throw httpError(400, 'invalid_favorite');
+      favorite = body.favorite;
+    }
+    // the platform the game was completed on: games look very different on different systems
+    let completedOn = cur.completed_on;
+    if ('completedOn' in body) {
+      const raw = body.completedOn === null ? [] : Array.isArray(body.completedOn) ? body.completedOn : [body.completedOn];
+      if (raw.length > 12 || raw.some((x) => typeof x !== 'string' || !x.trim() || x.length > 80)) {
+        throw httpError(400, 'invalid_completed_on');
+      }
+      const uniq = [...new Set(raw.map((x) => x.trim().replace(/\n/g, ' ')))];
+      completedOn = uniq.length ? uniq.join('\n') : null;
+    }
+    if (status !== 'completed') completedOn = null;
+    // the client may report when an offline change was really made
+    const at = Number(body.at);
+    const when = Number.isFinite(at) && at > 0 && at <= Date.now() + 60000 && at > Date.now() - 30 * 86400000 ? new Date(at) : new Date();
+    const inLib = status !== null || favorite;
+    const addedAt = cur.added_at ?? (inLib ? when : null);
+    const completedAt = status === 'completed' ? (cur.status === 'completed' && cur.completed_at ? cur.completed_at : when) : null;
+    const ratedAt = rating !== null ? (cur.rating === rating && cur.rated_at ? cur.rated_at : when) : null;
+    await db.query(
+      `INSERT INTO user_games (user_id, igdb_id, status, rating, note, favorite, updated_at, added_at, completed_at, rated_at, completed_on)
+       VALUES ($1,$2,$3,$4,$5,$6, now(), $7, $8, $9, $10)
+       ON CONFLICT (user_id, igdb_id) DO UPDATE
+         SET status=EXCLUDED.status, rating=EXCLUDED.rating, note=EXCLUDED.note, favorite=EXCLUDED.favorite,
+             updated_at=now(), added_at=EXCLUDED.added_at, completed_at=EXCLUDED.completed_at, rated_at=EXCLUDED.rated_at,
+             completed_on=EXCLUDED.completed_on`,
+      [req.userId, gameId, status, rating, note, favorite, addedAt, completedAt, ratedAt, completedOn]);
+    return { gameId, status, rating, note, favorite, completedOn: onJoined(completedOn), completedOnList: onList(completedOn) };
+  });
   touchActivity(req.userId, req.tz).catch(() => {});
   const fresh = await evaluate(req.userId).catch(() => []);
-  return { gameId, status, rating, note, favorite, completedOn: onJoined(completedOn), completedOnList: onList(completedOn), achievements: fresh };
+  return { ...result, achievements: fresh };
 });
 
 app.delete('/v1/library/:gameId', { preHandler: authenticate }, async (req) => {
   const gameId = gameIdOf(req.params.gameId);
-  await pool.query('DELETE FROM user_games WHERE user_id=$1 AND igdb_id=$2', [req.userId, gameId]);
+  await withLibraryWriteLock(req.userId, gameId, db => db.query('DELETE FROM user_games WHERE user_id=$1 AND igdb_id=$2', [req.userId, gameId]));
   return { ok: true };
 });
 

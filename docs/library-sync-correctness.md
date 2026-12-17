@@ -1,0 +1,6 @@
+# Library synchronization: correctness and complete snapshots
+
+- GET /v1/library returns the full account-scoped array, preserving the existing API shape and filters. The old fixed 2,000-row cap silently omitted data from large libraries. Results now have a deterministic secondary order by game ID. No database migration or client update is required for this fix.
+- PUT and DELETE /v1/library/:gameId serialize changes to the same account/game through a PostgreSQL transaction-scoped advisory lock. PUT additionally locks an existing row before reading fields. Independent updates to status, rating, note and favorite no longer overwrite one another merely because devices edit concurrently.
+- Same-field conflicts remain last committed write wins. The lock covers these individual library routes; bulk imports and other writers have not been redesigned. The full-response contract intentionally avoids partial snapshots in existing clients; exceptionally large accounts may eventually need a separate versioned pagination or change-feed contract.
+- The complete server startup integration suite exercises concurrent creation and edits, deletion, a 2,505-entry snapshot, filtering and cross-account isolation on a disposable PostgreSQL 16 instance. It does not modify production data.
