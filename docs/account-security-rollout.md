@@ -28,3 +28,7 @@ The repository startup schema no longer contains the old season/bingo reset stat
 ## Remaining boundaries
 
 This does not implement email replacement for an already verified mailbox, a UI for enumerating individual sessions, or new step-up authentication for passwordless accounts. In-flight requests authenticated before rotation/deletion and external OAuth interactions already underway cannot be recalled; test those races before release. The PostgreSQL fixture tests the backend against an isolated database; actual external SMTP delivery and end-to-end tests on all client devices remain required.
+
+## API 1.0.1 — startup regression
+
+The duplicate legacy `DELETE /v1/me` registration was removed from `extras.js`; collection and Steam import routes remain there. The sole deletion handler is `account-security.js`. CI boots the complete `server.js` on a separate empty PostgreSQL database and tests health/version, route availability, protected account deletion, avatar cleanup and orphan-file access. The version shown by `/health` comes from `api/package.json`; keep the package and lockfile together when deploying a reviewed server update. This change does not deploy to production or modify its database.
