@@ -157,3 +157,9 @@ test('migration is additive and separate from historical schema; auth verifies t
   assert.match(auth,/expectedVersion: user.auth_version/);
   assert.match(auth,/revokeAccountSessions\(db, id\)/);
 });
+
+test('startup schema never clears historical seasons, bingo, rewards or cosmetics', async () => {
+  const schema = await readFile(new URL('../src/schema.sql', import.meta.url), 'utf8');
+  assert.doesNotMatch(schema, /\b(?:DELETE\s+FROM|TRUNCATE\s+(?:TABLE\s+)?)\s*(?:season_progress|bingo_progress|achievement_events|notifications)\b/i);
+  assert.doesNotMatch(schema, /\bUPDATE\s+users\s+SET\s+(?:badge|frame|profile_bg)\s*=/i);
+});

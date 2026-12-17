@@ -444,27 +444,9 @@ CREATE TABLE IF NOT EXISTS season_progress (
   PRIMARY KEY (user_id, season)
 );
 CREATE INDEX IF NOT EXISTS season_progress_top_idx ON season_progress(season, xp DESC);
--- the pass now starts on 1 December 2026; progress counted before that (old quarter keys) is dropped
-DELETE FROM season_progress WHERE season LIKE '%Q%';
--- The season pass starts on 1 December 2026 (Moscow). Everything it gave before that is taken back:
--- the "Season regular" achievement, level-up notifications and the season rewards that were equipped.
-DELETE FROM achievement_events WHERE code = 'seasonpass' AND created_at < '2026-11-30 21:00+00';
-DELETE FROM notifications WHERE created_at < '2026-11-30 21:00+00'
-  AND (kind IN ('season_level', 'season_start') OR (kind = 'achievement' AND payload->>'code' = 'seasonpass'));
-UPDATE users SET badge = NULL WHERE badge IN ('spark', 'comet', 'crown', 'trophy')
-  AND NOT EXISTS (SELECT 1 FROM season_progress s WHERE s.user_id = users.id AND s.season NOT LIKE '%Q%');
-UPDATE users SET frame = NULL WHERE frame IN ('season', 'champion')
-  AND NOT EXISTS (SELECT 1 FROM season_progress s WHERE s.user_id = users.id AND s.season NOT LIKE '%Q%');
-UPDATE users SET profile_bg = NULL WHERE profile_bg = 'season'
-  AND NOT EXISTS (SELECT 1 FROM season_progress s WHERE s.user_id = users.id AND s.season NOT LIKE '%Q%');
--- Bingo also opens on 1 December 2026: cards filled before that and what they gave are taken back
-DELETE FROM bingo_progress WHERE season LIKE '%Q%';
-DELETE FROM achievement_events WHERE code IN ('bingo', 'blackout') AND created_at < '2026-11-30 21:00+00';
-DELETE FROM notifications WHERE created_at < '2026-11-30 21:00+00'
-  AND (kind IN ('bingo_line', 'bingo_full') OR (kind = 'achievement' AND payload->>'code' IN ('bingo', 'blackout')));
-UPDATE users SET frame = NULL WHERE frame = 'rainbow' AND NOT EXISTS (SELECT 1 FROM bingo_progress b WHERE b.user_id = users.id);
-UPDATE users SET profile_bg = NULL WHERE profile_bg = 'bingo' AND NOT EXISTS (SELECT 1 FROM bingo_progress b WHERE b.user_id = users.id);
-UPDATE users SET badge = NULL WHERE badge = 'bingo' AND NOT EXISTS (SELECT 1 FROM bingo_progress b WHERE b.user_id = users.id);
+-- Historical quarterly seasons and their rewards remain in their original rows.
+-- Current monthly seasons use different keys; never delete old seasonal progress,
+-- achievement events, notifications or equipped cosmetics during startup.
 
 -- Svaga Life: one hero save per Svaga ID account
 CREATE TABLE IF NOT EXISTS life_state (
