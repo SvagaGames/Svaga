@@ -8,6 +8,9 @@ import {
   userState, forgetState, avatarVersion, notify, sendMail, mailConfigured, NAME_SQL,
 } from './core.js';
 import { grantSecret, pointsOf } from './achievements.js';
+import { registerAccountSecurity, transaction, revokeAccountSessions, realEmail, validNewPassword } from './account-security.js';
+
+registerAccountSecurity({ app, pool, env, httpError, authenticate, bcrypt, mailConfigured, sendMail, forgetState });
 
 const DUMMY_HASH = bcrypt.hashSync('svaga-dummy-password', 10);
 const refreshLimit = { config: { rateLimit: { max: 40, timeWindow: '1 minute' } } };
@@ -18,8 +21,8 @@ const userJson = (u) => ({ id: u.id, email: u.email, displayName: u.display_name
 app.post('/v1/auth/register', authLimit, async (req, reply) => {
   const { email, password, displayName } = req.body ?? {};
   const mail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  if (!EMAIL_RE.test(mail) || mail.length > 254) throw httpError(400, 'invalid_email');
-  if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+  if (!realEmail(mail)) throw httpError(400, 'invalid_email');
+  if (!validNewPassword(password)) {
     throw httpError(400, 'invalid_password');
   }
   const name = typeof displayName === 'string' ? displayName.trim().slice(0, 40) || null : null;
@@ -93,12 +96,12 @@ app.post('/v1/auth/login', authLimit, async (req) => {
   const { email, password } = req.body ?? {};
   const mail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   const r = await pool.query(
-    'SELECT id, email, display_name, role, password_hash, banned_at, ban_reason FROM users WHERE email = $1', [mail]);
+    'SELECT id, email, display_name, role, password_hash, banned_at, ban_reason, auth_version FROM users WHERE email = $1', [mail]);
   const user = r.rows[0];
   const ok = await bcrypt.compare(typeof password === 'string' ? password : '', user?.password_hash ? user.password_hash : DUMMY_HASH);
   if (!user || !user.password_hash || !ok) throw httpError(401, 'invalid_credentials');
   if (user.banned_at) throw httpError(403, 'banned', { reason: user.ban_reason ?? null });
-  return { user: userJson(user), ...(await issueTokens(user.id)) };
+  return { user: userJson(user), ...(await issueTokens(user.id, { expectedVersion: user.auth_version })) };
 });
 
 // A refresh token is single-use, but a used one is still accepted for 90 seconds. Parallel requests from the
@@ -106,17 +109,20 @@ app.post('/v1/auth/login', authLimit, async (req) => {
 app.post('/v1/auth/refresh', refreshLimit, async (req) => {
   const { refreshToken } = req.body ?? {};
   if (typeof refreshToken !== 'string' || refreshToken.length > 200) throw httpError(400, 'invalid_token');
-  const r = await pool.query(
-    'SELECT id, user_id, used_at FROM refresh_tokens WHERE token_hash = $1 AND expires_at > now()',
-    [sha256(refreshToken)]);
-  if (!r.rowCount) throw httpError(401, 'invalid_token');
-  const row = r.rows[0];
-  if (row.used_at && Date.now() - new Date(row.used_at).getTime() > 90_000) throw httpError(401, 'invalid_token');
-  const st = await userState(row.user_id);
-  if (!st) throw httpError(401, 'invalid_token');
-  if (st.banned) throw httpError(403, 'banned');
-  if (!row.used_at) await pool.query('UPDATE refresh_tokens SET used_at = now() WHERE id = $1', [row.id]);
-  return issueTokens(row.user_id);
+  const hash = sha256(refreshToken);
+  const candidate = (await pool.query('SELECT user_id FROM refresh_tokens WHERE token_hash = $1 AND expires_at > now()', [hash])).rows[0];
+  if (!candidate) throw httpError(401, 'invalid_token');
+  return transaction(pool, async (db) => {
+    // Match the lock order of password changes and account deletion.
+    const user = (await db.query('SELECT auth_version, banned_at FROM users WHERE id = $1 FOR UPDATE', [candidate.user_id])).rows[0];
+    if (!user) throw httpError(401, 'invalid_token');
+    if (user.banned_at) throw httpError(403, 'banned');
+    const row = (await db.query('SELECT id, used_at FROM refresh_tokens WHERE user_id = $1 AND token_hash = $2 AND expires_at > now() FOR UPDATE',
+      [candidate.user_id, hash])).rows[0];
+    if (!row || (row.used_at && Date.now() - new Date(row.used_at).getTime() > 90_000)) throw httpError(401, 'invalid_token');
+    if (!row.used_at) await db.query('UPDATE refresh_tokens SET used_at = now() WHERE id = $1', [row.id]);
+    return issueTokens(candidate.user_id, { db, authVersion: user.auth_version });
+  });
 });
 
 app.post('/v1/auth/logout', async (req) => {
@@ -143,7 +149,7 @@ async function createResetCode(userId) {
 
 app.post('/v1/auth/forgot', forgotLimit, async (req) => {
   const mail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  if (!EMAIL_RE.test(mail)) throw httpError(400, 'invalid_email');
+  if (!realEmail(mail)) throw httpError(400, 'invalid_email');
   const r = await pool.query('SELECT id, banned_at FROM users WHERE email = $1', [mail]);
   if (r.rowCount && !r.rows[0].banned_at) {
     const recent = await pool.query(
@@ -161,22 +167,29 @@ app.post('/v1/auth/forgot', forgotLimit, async (req) => {
 app.post('/v1/auth/reset', authLimit, async (req) => {
   const { email, code, password } = req.body ?? {};
   const mail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  if (typeof password !== 'string' || password.length < 8 || password.length > 128) throw httpError(400, 'invalid_password');
-  if (typeof code !== 'string' || !/^\d{6}$/.test(code.trim())) throw httpError(400, 'invalid_code');
-  const u = await pool.query('SELECT id FROM users WHERE email = $1', [mail]);
-  if (!u.rowCount) throw httpError(400, 'invalid_code');
-  const id = u.rows[0].id;
-  const pr = await pool.query('SELECT code_hash, attempts FROM password_resets WHERE user_id = $1 AND expires_at > now()', [id]);
-  if (!pr.rowCount || pr.rows[0].attempts >= 5) throw httpError(400, 'invalid_code');
-  const given = Buffer.from(codeHash(id, code.trim()));
-  const want = Buffer.from(pr.rows[0].code_hash);
-  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
-    await pool.query('UPDATE password_resets SET attempts = attempts + 1 WHERE user_id = $1', [id]);
-    throw httpError(400, 'invalid_code');
-  }
-  await pool.query('UPDATE users SET password_hash = $2, email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1', [id, await bcrypt.hash(password, 11)]);
-  await pool.query('DELETE FROM password_resets WHERE user_id = $1', [id]);
-  await pool.query('DELETE FROM refresh_tokens WHERE user_id = $1', [id]);
+  if (!validNewPassword(password)) throw httpError(400, 'invalid_password');
+  if (!realEmail(mail) || typeof code !== 'string' || !/^\d{6}$/.test(code.trim())) throw httpError(400, 'invalid_code');
+  const result = await transaction(pool, async (db) => {
+    const u = (await db.query('SELECT id, banned_at FROM users WHERE email = $1 FOR UPDATE', [mail])).rows[0];
+    if (!u || u.banned_at) return null;
+    const id = u.id;
+    const pr = (await db.query('SELECT code_hash, attempts FROM password_resets WHERE user_id = $1 AND expires_at > now() FOR UPDATE', [id])).rows[0];
+    if (!pr || pr.attempts >= 5) return null;
+    const given = Buffer.from(codeHash(id, code.trim()));
+    const want = Buffer.from(pr.code_hash);
+    if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
+      await db.query('UPDATE password_resets SET attempts = attempts + 1 WHERE user_id = $1', [id]);
+      return null;
+    }
+    await db.query('UPDATE users SET password_hash = $2, email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1', [id, await bcrypt.hash(password, 11)]);
+    await db.query('DELETE FROM password_resets WHERE user_id = $1', [id]);
+    await db.query('DELETE FROM email_confirms WHERE user_id = $1', [id]);
+    await db.query('DELETE FROM account_email_links WHERE user_id = $1', [id]);
+    await revokeAccountSessions(db, id);
+    return id;
+  });
+  if (!result) throw httpError(400, 'invalid_code');
+  forgetState(result);
   return { ok: true };
 });
 

@@ -59,6 +59,7 @@ app.get('/health', async () => {
 });
 
 await pool.query(readFileSync(join(here, 'schema.sql'), 'utf8'));
+await pool.query(readFileSync(join(here, 'migrations/account-security.sql'), 'utf8'));
 await ensureAvatarDir();
 await syncDefinitions();
 await seedChallenges();

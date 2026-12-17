@@ -107,28 +107,45 @@ export const avatarVersion = (d) => (d ? Math.floor(new Date(d).getTime() / 1000
 // ---------- tokens ----------
 const ACCESS_TTL = 3600;
 
-export function signAccess(userId) {
-  return jwt.sign({}, env.JWT_SECRET, { subject: userId, expiresIn: ACCESS_TTL });
+export function signAccess(userId, authVersion = 0) {
+  return jwt.sign({ ver: authVersion }, env.JWT_SECRET, { subject: userId, expiresIn: ACCESS_TTL });
 }
 
-export async function issueTokens(userId) {
+// When called inside a transaction, its caller has already locked the user row.
+export async function issueTokens(userId, { db, authVersion, expectedVersion } = {}) {
+  if (!db) {
+    const conn = await pool.connect();
+    try {
+      await conn.query('BEGIN');
+      const user = (await conn.query('SELECT auth_version, banned_at FROM users WHERE id = $1 FOR UPDATE', [userId])).rows[0];
+      if (!user || (expectedVersion !== undefined && user.auth_version !== expectedVersion))
+        throw httpError(401, 'unauthorized');
+      if (user.banned_at) throw httpError(403, 'banned');
+      const tokens = await issueTokens(userId, { db: conn, authVersion: user.auth_version });
+      await conn.query('COMMIT');
+      return tokens;
+    } catch (error) {
+      await conn.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally { conn.release(); }
+  }
   const refresh = crypto.randomBytes(48).toString('base64url');
-  await pool.query(
+  await db.query(
     `INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
      VALUES ($1, $2, now() + interval '180 days')`,
     [userId, sha256(refresh)],
   );
-  return { accessToken: signAccess(userId), refreshToken: refresh, expiresIn: ACCESS_TTL };
+  return { accessToken: signAccess(userId, authVersion), refreshToken: refresh, expiresIn: ACCESS_TTL };
 }
 
 // ---------- users: ban state and role are cached for a few seconds ----------
 const stateCache = new Map();
-export async function userState(userId) {
+export async function userState(userId, fresh = false) {
   const hit = stateCache.get(userId);
-  if (hit && hit.exp > Date.now()) return hit.v;
-  const r = await pool.query('SELECT role, banned_at, ban_reason FROM users WHERE id = $1', [userId]);
+  if (!fresh && hit && hit.exp > Date.now()) return hit.v;
+  const r = await pool.query('SELECT role, banned_at, ban_reason, auth_version FROM users WHERE id = $1', [userId]);
   const v = r.rowCount
-    ? { role: r.rows[0].role, banned: Boolean(r.rows[0].banned_at), reason: r.rows[0].ban_reason }
+    ? { role: r.rows[0].role, banned: Boolean(r.rows[0].banned_at), reason: r.rows[0].ban_reason, authVersion: r.rows[0].auth_version }
     : null;
   stateCache.set(userId, { v, exp: Date.now() + 15000 });
   return v;
@@ -166,16 +183,20 @@ function markActive(req) {
 export async function authenticate(req) {
   const h = req.headers.authorization || '';
   if (!h.startsWith('Bearer ')) throw httpError(401, 'unauthorized');
-  let sub;
+  let sub, ver;
   try {
-    sub = jwt.verify(h.slice(7), env.JWT_SECRET, { algorithms: ['HS256'] }).sub;
+    const token = jwt.verify(h.slice(7), env.JWT_SECRET, { algorithms: ['HS256'] });
+    sub = token.sub;
+    ver = token.ver ?? 0;
+    if (!UUID_RE.test(sub ?? '') || !Number.isInteger(ver)) throw new Error('invalid token');
   } catch {
     throw httpError(401, 'unauthorized');
   }
-  const st = await userState(sub);
-  if (!st) throw httpError(401, 'unauthorized');
+  const st = await userState(sub, true);
+  if (!st || st.authVersion !== ver) throw httpError(401, 'unauthorized');
   if (st.banned) throw httpError(403, 'banned');
   req.userId = sub;
+  req.authVersion = ver;
   req.role = st.role;
   markActive(req);
   const tz = Number.parseInt(req.headers['x-tz-offset'] ?? '0', 10);
