@@ -86,6 +86,10 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS featured_achievements text[] NOT NULL
 ALTER TABLE users ADD COLUMN IF NOT EXISTS ach_initialized boolean NOT NULL DEFAULT false;
 
 ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS used_at timestamptz;
+-- Additive; existing refresh tokens remain valid.
+ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS family_id uuid;
+ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS family_started_at timestamptz;
+CREATE INDEX IF NOT EXISTS refresh_tokens_family_idx ON refresh_tokens(user_id, family_id);
 
 -- statuses: "wishlist" is gone (merged into "backlog"), "wont_play" is new
 DO $$ BEGIN

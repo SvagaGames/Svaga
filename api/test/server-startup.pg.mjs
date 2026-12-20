@@ -96,6 +96,43 @@ test('full API startup, library synchronization, avatar cleanup and version', { 
   const first = await makeUser('startup-one@example.test');
   const second = await makeUser('startup-two@example.test');
   const firstId = first.user.id, secondId = second.user.id;
+  const extra=await request('POST','/v1/auth/login',200,undefined,{email:'startup-two@example.test',password});
+  const refresh=token=>request('POST','/v1/auth/refresh',200,undefined,{refreshToken:token});
+  const [rotation,retry]=await Promise.all([refresh(extra.refreshToken),refresh(extra.refreshToken)]);
+  assert.equal(rotation.refreshToken,retry.refreshToken);
+  assert.notEqual(rotation.refreshToken,extra.refreshToken);
+  let sessions=(await request('GET','/v1/me/sessions',200,rotation.accessToken)).items;
+  assert.equal(sessions.length,2);
+  const current=sessions.find(s=>s.current);
+  assert.ok(current&&!current.legacy);
+  assert.ok(!('tokenHash' in current)&&!('refreshToken' in current));
+  await request('DELETE','/v1/me/sessions/'+current.id,404,first.accessToken);
+  const child=await refresh(rotation.refreshToken);
+  assert.equal((await refresh(extra.refreshToken)).refreshToken,rotation.refreshToken);
+  await request('POST','/v1/auth/logout',200,undefined,{refreshToken:rotation.refreshToken});
+  await request('GET','/v1/me',401,child.accessToken);
+  await request('POST','/v1/auth/refresh',401,undefined,{refreshToken:child.refreshToken});
+  sessions=(await request('GET','/v1/me/sessions',200,second.accessToken)).items;
+  assert.equal(sessions.length,1);
+  assert.ok(sessions[0].current);
+  const removable=await request('POST','/v1/auth/login',200,undefined,{email:'startup-two@example.test',password});
+  const id=(await request('GET','/v1/me/sessions',200,removable.accessToken)).items.find(s=>s.current).id;
+  await request('DELETE','/v1/me/sessions/'+id,200,second.accessToken);
+  await request('GET','/v1/me',401,removable.accessToken);
+  await request('POST','/v1/auth/refresh',401,undefined,{refreshToken:removable.refreshToken});
+  await request('GET','/v1/me',200,second.accessToken);
+  const legacyDb=new pg.Pool({connectionString:dbUrl,connectionTimeoutMillis:5000});
+  try {
+    const legacy=randomBytes(48).toString('base64url');
+    const {createHash}=await import('node:crypto');
+    const hash=createHash('sha256').update(legacy).digest('hex');
+    await legacyDb.query("INSERT INTO refresh_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 day')",[secondId,hash]);
+    const upgraded=await refresh(legacy);
+    assert.equal((await refresh(legacy)).refreshToken,upgraded.refreshToken);
+    await legacyDb.query("UPDATE refresh_tokens SET used_at=now()-interval '91 seconds' WHERE token_hash=$1",[hash]);
+    await request('POST','/v1/auth/refresh',401,undefined,{refreshToken:legacy});
+    await request('POST','/v1/auth/logout',200,undefined,{refreshToken:upgraded.refreshToken});
+  } finally {await legacyDb.end();}
   const firstFile = join(dir, firstId+'.jpg'), secondFile = join(dir, secondId+'.jpg');
   // The upload handler validates JPEG magic bytes and length; fixture contents contain no personal image.
   const image = Buffer.alloc(256, 0x41); image[0]=0xff; image[1]=0xd8; image[2]=0xff;

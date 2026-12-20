@@ -107,8 +107,8 @@ export const avatarVersion = (d) => (d ? Math.floor(new Date(d).getTime() / 1000
 // ---------- tokens ----------
 const ACCESS_TTL = 3600;
 
-export function signAccess(userId, authVersion = 0) {
-  return jwt.sign({ ver: authVersion }, env.JWT_SECRET, { subject: userId, expiresIn: ACCESS_TTL });
+export function signAccess(userId, authVersion = 0, sessionId) {
+  return jwt.sign({ ver: authVersion, ...(sessionId ? { sid: sessionId } : {}) }, env.JWT_SECRET, { subject: userId, expiresIn: ACCESS_TTL });
 }
 
 // When called inside a transaction, its caller has already locked the user row.
@@ -130,12 +130,19 @@ export async function issueTokens(userId, { db, authVersion, expectedVersion } =
     } finally { conn.release(); }
   }
   const refresh = crypto.randomBytes(48).toString('base64url');
-  await db.query(
-    `INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
-     VALUES ($1, $2, now() + interval '180 days')`,
-    [userId, sha256(refresh)],
-  );
-  return { accessToken: signAccess(userId, authVersion), refreshToken: refresh, expiresIn: ACCESS_TTL };
+  const family = crypto.randomUUID();
+  await db.query(`INSERT INTO refresh_tokens (user_id,token_hash,expires_at,family_id,family_started_at)
+    VALUES ($1,$2,now()+interval '180 days',$3,now())`, [userId,sha256(refresh),family]);
+  return sessionTokens(userId,authVersion,family,refresh);
+}
+
+// Store only hashes; a retry derives the same successor with a domain-separated HMAC.
+export function nextRefreshToken(parent) {
+  return crypto.createHmac('sha512',env.JWT_SECRET).update('svaga.refresh.successor.v1\\0').update(parent)
+    .digest().subarray(0,48).toString('base64url');
+}
+export function sessionTokens(userId,authVersion,family,refresh) {
+  return {accessToken:signAccess(userId,authVersion,family),refreshToken:refresh,expiresIn:ACCESS_TTL};
 }
 
 // ---------- users: ban state and role are cached for a few seconds ----------
@@ -183,18 +190,25 @@ function markActive(req) {
 export async function authenticate(req) {
   const h = req.headers.authorization || '';
   if (!h.startsWith('Bearer ')) throw httpError(401, 'unauthorized');
-  let sub, ver;
+  let sub, ver, sid;
   try {
     const token = jwt.verify(h.slice(7), env.JWT_SECRET, { algorithms: ['HS256'] });
     sub = token.sub;
     ver = token.ver ?? 0;
-    if (!UUID_RE.test(sub ?? '') || !Number.isInteger(ver)) throw new Error('invalid token');
+    sid = token.sid;
+    if (!UUID_RE.test(sub ?? '') || !Number.isInteger(ver) ||
+      (sid !== undefined && (typeof sid !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sid))))
+      throw new Error('invalid token');
   } catch {
     throw httpError(401, 'unauthorized');
   }
   const st = await userState(sub, true);
   if (!st || st.authVersion !== ver) throw httpError(401, 'unauthorized');
   if (st.banned) throw httpError(403, 'banned');
+  if (sid && !(await pool.query(
+    'SELECT 1 FROM refresh_tokens WHERE user_id=$1 AND family_id=$2 AND used_at IS NULL AND expires_at > now() LIMIT 1',
+    [sub,sid])).rowCount) throw httpError(401,'unauthorized');
+  req.sessionId = sid || null;
   req.userId = sub;
   req.authVersion = ver;
   req.role = st.role;

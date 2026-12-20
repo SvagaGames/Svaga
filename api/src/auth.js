@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
-  app, pool, env, httpError, sha256, EMAIL_RE, UUID_RE, authenticate, requireCreator, authLimit, issueTokens,
+  app, pool, env, httpError, sha256, EMAIL_RE, UUID_RE, authenticate, requireCreator, authLimit, issueTokens, nextRefreshToken, sessionTokens,
   userState, forgetState, avatarVersion, notify, sendMail, mailConfigured, NAME_SQL,
 } from './core.js';
 import { grantSecret, pointsOf } from './achievements.js';
@@ -104,33 +104,72 @@ app.post('/v1/auth/login', authLimit, async (req) => {
   return { user: userJson(user), ...(await issueTokens(user.id, { expectedVersion: user.auth_version })) };
 });
 
-// A refresh token is single-use, but a used one is still accepted for 90 seconds. Parallel requests from the
-// app that all notice an expired access token therefore never log the user out.
-app.post('/v1/auth/refresh', refreshLimit, async (req) => {
-  const { refreshToken } = req.body ?? {};
-  if (typeof refreshToken !== 'string' || refreshToken.length > 200) throw httpError(400, 'invalid_token');
-  const hash = sha256(refreshToken);
-  const candidate = (await pool.query('SELECT user_id FROM refresh_tokens WHERE token_hash = $1 AND expires_at > now()', [hash])).rows[0];
-  if (!candidate) throw httpError(401, 'invalid_token');
-  return transaction(pool, async (db) => {
-    // Match the lock order of password changes and account deletion.
-    const user = (await db.query('SELECT auth_version, banned_at FROM users WHERE id = $1 FOR UPDATE', [candidate.user_id])).rows[0];
-    if (!user) throw httpError(401, 'invalid_token');
-    if (user.banned_at) throw httpError(403, 'banned');
-    const row = (await db.query('SELECT id, used_at FROM refresh_tokens WHERE user_id = $1 AND token_hash = $2 AND expires_at > now() FOR UPDATE',
-      [candidate.user_id, hash])).rows[0];
-    if (!row || (row.used_at && Date.now() - new Date(row.used_at).getTime() > 90_000)) throw httpError(401, 'invalid_token');
-    if (!row.used_at) await db.query('UPDATE refresh_tokens SET used_at = now() WHERE id = $1', [row.id]);
-    return issueTokens(candidate.user_id, { db, authVersion: user.auth_version });
+// Retry a parent within the existing 90-second window without forking a family.
+app.post('/v1/auth/refresh', refreshLimit, async req => {
+  const {refreshToken}=req.body??{};
+  if(typeof refreshToken!=='string'||!refreshToken.length||refreshToken.length>200) throw httpError(400,'invalid_token');
+  const hash=sha256(refreshToken);
+  const candidate=(await pool.query('SELECT user_id FROM refresh_tokens WHERE token_hash=$1 AND expires_at>now()',[hash])).rows[0];
+  if(!candidate) throw httpError(401,'invalid_token');
+  return transaction(pool,async db=>{
+    const user=(await db.query('SELECT auth_version,banned_at FROM users WHERE id=$1 FOR UPDATE',[candidate.user_id])).rows[0];
+    if(!user) throw httpError(401,'invalid_token');
+    if(user.banned_at) throw httpError(403,'banned');
+    const row=(await db.query(`SELECT id,family_id,family_started_at,created_at,used_at,
+      (used_at IS NULL OR used_at>=now()-interval '90 seconds') AS retryable
+      FROM refresh_tokens WHERE user_id=$1 AND token_hash=$2 AND expires_at>now() FOR UPDATE`,[candidate.user_id,hash])).rows[0];
+    if(!row||!row.retryable) throw httpError(401,'invalid_token');
+    const family=row.family_id||row.id, successor=nextRefreshToken(refreshToken), childHash=sha256(successor);
+    if(row.used_at&&row.family_id){
+      const child=(await db.query('SELECT id FROM refresh_tokens WHERE user_id=$1 AND family_id=$2 AND token_hash=$3 AND expires_at>now()',
+        [candidate.user_id,family,childHash])).rows[0];
+      if(!child) throw httpError(401,'invalid_token');
+    }else{
+      const started=row.family_started_at||row.created_at;
+      await db.query('UPDATE refresh_tokens SET used_at=COALESCE(used_at,now()),family_id=$2,family_started_at=$3 WHERE id=$1',[row.id,family,started]);
+      await db.query(`INSERT INTO refresh_tokens(user_id,token_hash,expires_at,family_id,family_started_at)
+        VALUES($1,$2,now()+interval '180 days',$3,$4)`,[candidate.user_id,childHash,family,started]);
+    }
+    return sessionTokens(candidate.user_id,user.auth_version,family,successor);
   });
 });
 
-app.post('/v1/auth/logout', async (req) => {
-  const { refreshToken } = req.body ?? {};
-  if (typeof refreshToken === 'string') {
-    await pool.query('DELETE FROM refresh_tokens WHERE token_hash = $1', [sha256(refreshToken)]);
-  }
-  return { ok: true };
+app.post('/v1/auth/logout',async req=>{
+  const {refreshToken}=req.body??{};
+  if(typeof refreshToken!=='string'||!refreshToken.length||refreshToken.length>200) return {ok:true};
+  const hash=sha256(refreshToken);
+  const candidate=(await pool.query('SELECT user_id FROM refresh_tokens WHERE token_hash=$1',[hash])).rows[0];
+  if(!candidate) return {ok:true};
+  return transaction(pool,async db=>{
+    const user=(await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[candidate.user_id])).rows[0];
+    if(user){
+      const row=(await db.query('SELECT id,family_id FROM refresh_tokens WHERE user_id=$1 AND token_hash=$2 FOR UPDATE',[candidate.user_id,hash])).rows[0];
+      if(row) await db.query('DELETE FROM refresh_tokens WHERE user_id=$1 AND (family_id=$2 OR (family_id IS NULL AND id=$2))',[candidate.user_id,row.family_id||row.id]);
+    }
+    return {ok:true};
+  });
+});
+
+const SESSION_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+app.get('/v1/me/sessions',{preHandler:authenticate},async req=>{
+  const {rows}=await pool.query(`SELECT COALESCE(family_id,id) AS id,
+    MIN(COALESCE(family_started_at,created_at)) AS started_at,MAX(created_at) AS refreshed_at,
+    MAX(expires_at) AS expires_at,BOOL_AND(family_id IS NULL) AS legacy
+    FROM refresh_tokens WHERE user_id=$1 AND used_at IS NULL AND expires_at>now()
+    GROUP BY COALESCE(family_id,id) ORDER BY MAX(created_at) DESC`,[req.userId]);
+  return {items:rows.map(row=>({id:row.id,startedAt:row.started_at,refreshedAt:row.refreshed_at,
+    expiresAt:row.expires_at,legacy:row.legacy,current:row.id===req.sessionId}))};
+});
+app.delete('/v1/me/sessions/:id',{preHandler:authenticate},async req=>{
+  if(!SESSION_UUID.test(req.params.id)) throw httpError(404,'not_found');
+  return transaction(pool,async db=>{
+    const user=(await db.query('SELECT auth_version,banned_at FROM users WHERE id=$1 FOR UPDATE',[req.userId])).rows[0];
+    if(!user||user.auth_version!==req.authVersion) throw httpError(401,'unauthorized');
+    if(user.banned_at) throw httpError(403,'banned');
+    const removed=await db.query('DELETE FROM refresh_tokens WHERE user_id=$1 AND (family_id=$2 OR (family_id IS NULL AND id=$2))',[req.userId,req.params.id]);
+    if(!removed.rowCount) throw httpError(404,'not_found');
+    return {ok:true};
+  });
 });
 
 // ---------- forgot password: a 6-digit code, delivered by e-mail (or handed over by the Creator) ----------
