@@ -107,11 +107,11 @@ test('full API startup, library synchronization, avatar cleanup and version', { 
   assert.ok(current&&!current.legacy);
   assert.ok(!('tokenHash' in current)&&!('refreshToken' in current));
   await request('DELETE','/v1/me/sessions/'+current.id,404,first.accessToken);
-  const child=await refresh(rotation.refreshToken);
+  const rotatedAgain=await refresh(rotation.refreshToken);
   assert.equal((await refresh(extra.refreshToken)).refreshToken,rotation.refreshToken);
   await request('POST','/v1/auth/logout',200,undefined,{refreshToken:rotation.refreshToken});
-  await request('GET','/v1/me',401,child.accessToken);
-  await request('POST','/v1/auth/refresh',401,undefined,{refreshToken:child.refreshToken});
+  await request('GET','/v1/me',401,rotatedAgain.accessToken);
+  await request('POST','/v1/auth/refresh',401,undefined,{refreshToken:rotatedAgain.refreshToken});
   sessions=(await request('GET','/v1/me/sessions',200,second.accessToken)).items;
   assert.equal(sessions.length,1);
   assert.ok(sessions[0].current);
