@@ -22,8 +22,20 @@ const userIdOf = (req) => {
 };
 
 // ---------- library ----------
+// Opaque row token: transaction version plus full database timestamp precision.
+// No schema migration or client clock is required.
+const libraryRevisionSql = "md5(xmin::text || ':' || extract(epoch from updated_at)::text)";
+function libraryPrecondition(req, row) {
+  const expected = req.query?.ifRevision;
+  if (expected === undefined) return; // legacy clients keep their current contract
+  if (typeof expected !== 'string' || !/^(missing|[a-f0-9]{32})$/.test(expected))
+    throw httpError(400, 'invalid_library_revision');
+  const currentRevision = row?.revision ?? 'missing';
+  if (expected !== currentRevision)
+    throw httpError(409, 'library_conflict', { currentRevision });
+}
 const libRow = (x) => ({
-  gameId: x.igdb_id, status: x.status, rating: x.rating, note: x.note, favorite: x.favorite,
+  gameId: x.igdb_id, status: x.status, rating: x.rating, note: x.note, favorite: x.favorite, revision: x.revision,
   updatedAt: x.updated_at, addedAt: x.added_at, completedAt: x.completed_at, completedOn: onJoined(x.completed_on), completedOnList: onList(x.completed_on),
 });
 
@@ -53,9 +65,9 @@ app.get('/v1/library', { preHandler: authenticate }, async (req) => {
   }
   if (favorite === 'true') where.push('favorite = true');
   const r = await pool.query(
-    `SELECT igdb_id, status, rating, note, favorite, updated_at, added_at, completed_at, completed_on
+    `SELECT igdb_id, status, rating, note, favorite, updated_at, added_at, completed_at, completed_on, ${libraryRevisionSql} AS revision
        FROM user_games WHERE ${where.join(' AND ')} ORDER BY updated_at DESC, igdb_id DESC`, params);
-  return { items: r.rows.map(libRow) };
+  return { items: r.rows.map(libRow), conditionalWrites: true };
 });
 
 app.put('/v1/library/:gameId', { preHandler: authenticate }, async (req) => {
@@ -63,8 +75,9 @@ app.put('/v1/library/:gameId', { preHandler: authenticate }, async (req) => {
   const body = req.body ?? {};
   const result = await withLibraryWriteLock(req.userId, gameId, async (db) => {
     const prev = (await db.query(
-      'SELECT status, rating, note, favorite, added_at, completed_at, rated_at, completed_on FROM user_games WHERE user_id=$1 AND igdb_id=$2 FOR UPDATE',
+      `SELECT status, rating, note, favorite, added_at, completed_at, rated_at, completed_on, ${libraryRevisionSql} AS revision FROM user_games WHERE user_id=$1 AND igdb_id=$2 FOR UPDATE`,
       [req.userId, gameId])).rows[0];
+    libraryPrecondition(req, prev);
     const cur = prev ?? { status: null, rating: null, note: null, favorite: false, added_at: null, completed_at: null, rated_at: null, completed_on: null };
     let { status, rating, note, favorite } = cur;
     if ('status' in body) {
@@ -101,15 +114,16 @@ app.put('/v1/library/:gameId', { preHandler: authenticate }, async (req) => {
     const addedAt = cur.added_at ?? (inLib ? when : null);
     const completedAt = status === 'completed' ? (cur.status === 'completed' && cur.completed_at ? cur.completed_at : when) : null;
     const ratedAt = rating !== null ? (cur.rating === rating && cur.rated_at ? cur.rated_at : when) : null;
-    await db.query(
+    const saved = await db.query(
       `INSERT INTO user_games (user_id, igdb_id, status, rating, note, favorite, updated_at, added_at, completed_at, rated_at, completed_on)
        VALUES ($1,$2,$3,$4,$5,$6, now(), $7, $8, $9, $10)
        ON CONFLICT (user_id, igdb_id) DO UPDATE
          SET status=EXCLUDED.status, rating=EXCLUDED.rating, note=EXCLUDED.note, favorite=EXCLUDED.favorite,
              updated_at=now(), added_at=EXCLUDED.added_at, completed_at=EXCLUDED.completed_at, rated_at=EXCLUDED.rated_at,
-             completed_on=EXCLUDED.completed_on`,
+             completed_on=EXCLUDED.completed_on
+       RETURNING ${libraryRevisionSql} AS revision`,
       [req.userId, gameId, status, rating, note, favorite, addedAt, completedAt, ratedAt, completedOn]);
-    return { gameId, status, rating, note, favorite, completedOn: onJoined(completedOn), completedOnList: onList(completedOn) };
+    return { gameId, status, rating, note, favorite, completedOn: onJoined(completedOn), completedOnList: onList(completedOn), revision: saved.rows[0].revision };
   });
   touchActivity(req.userId, req.tz).catch(() => {});
   const fresh = await evaluate(req.userId).catch(() => []);
@@ -118,7 +132,15 @@ app.put('/v1/library/:gameId', { preHandler: authenticate }, async (req) => {
 
 app.delete('/v1/library/:gameId', { preHandler: authenticate }, async (req) => {
   const gameId = gameIdOf(req.params.gameId);
-  await withLibraryWriteLock(req.userId, gameId, db => db.query('DELETE FROM user_games WHERE user_id=$1 AND igdb_id=$2', [req.userId, gameId]));
+  await withLibraryWriteLock(req.userId, gameId, async db => {
+    if (req.query?.ifRevision !== undefined) {
+      const prev = (await db.query(
+        `SELECT ${libraryRevisionSql} AS revision FROM user_games WHERE user_id=$1 AND igdb_id=$2 FOR UPDATE`,
+        [req.userId, gameId])).rows[0];
+      libraryPrecondition(req, prev);
+    }
+    await db.query('DELETE FROM user_games WHERE user_id=$1 AND igdb_id=$2', [req.userId, gameId]);
+  });
   return { ok: true };
 });
 

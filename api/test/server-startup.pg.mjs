@@ -124,6 +124,41 @@ test('full API startup, library synchronization, avatar cleanup and version', { 
   await request('DELETE','/v1/library/'+parallelGame,200,first.accessToken);
   assert.equal((await request('GET','/v1/library',200,first.accessToken)).items.length,0);
 
+  // Conditional writes from two devices: exactly one can consume a row revision.
+  const conditionalGame = 8675310;
+  const path = '/v1/library/' + conditionalGame;
+  const precondition = revision => path + '?ifRevision=' + encodeURIComponent(revision);
+  assert.equal((await request('GET','/v1/library',200,first.accessToken)).conditionalWrites,true);
+  const inserted = await request('PUT',precondition('missing'),200,first.accessToken,{status:'playing'});
+  assert.match(inserted.revision,/^[a-f0-9]{32}$/);
+  assert.equal((await request('PUT',precondition('missing'),409,first.accessToken,{status:'completed'})).error,'library_conflict');
+  const concurrent = await Promise.all([7,9].map(rating => fetch(base+precondition(inserted.revision), {
+    method:'PUT', headers:{authorization:'Bearer '+first.accessToken,'content-type':'application/json'},
+    body:JSON.stringify({rating}), signal:AbortSignal.timeout(10000),
+  })));
+  assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+  const bodies = await Promise.all(concurrent.map(r=>r.json()));
+  const winner = bodies[concurrent.findIndex(r=>r.status===200)];
+  const loser = bodies[concurrent.findIndex(r=>r.status===409)];
+  assert.notEqual(winner.revision,inserted.revision);
+  assert.equal(loser.error,'library_conflict');
+  assert.equal(loser.currentRevision,winner.revision);
+  const actual = (await request('GET','/v1/library',200,first.accessToken)).items.find(x=>x.gameId===conditionalGame);
+  assert.equal(actual.rating,winner.rating);
+  assert.equal(actual.revision,winner.revision);
+  assert.equal((await request('DELETE',precondition(inserted.revision),409,first.accessToken)).error,'library_conflict');
+  assert.equal((await request('PUT',precondition('bad'),400,first.accessToken,{note:'invalid'})).error,'invalid_library_revision');
+  const unrelated = await request('PUT',path,200,first.accessToken,{note:'legacy edit'});
+  assert.equal(unrelated.rating,winner.rating);
+  assert.notEqual(unrelated.revision,winner.revision);
+  assert.equal((await request('DELETE',precondition(winner.revision),409,first.accessToken)).error,'library_conflict');
+  await request('DELETE',precondition(unrelated.revision),200,first.accessToken);
+  assert.equal((await request('PUT',precondition(unrelated.revision),409,first.accessToken,{status:'playing'})).currentRevision,'missing');
+  assert.equal((await request('GET','/v1/library',200,first.accessToken)).items.length,0);
+  // The same game id under another account has independent preconditions.
+  const other = await request('PUT',precondition('missing'),200,second.accessToken,{status:'backlog'});
+  await request('DELETE',precondition(other.revision),200,second.accessToken);
+
   // Exercise the legacy client contract (one full array) above the old 2,000-row ceiling.
   // Seed using an isolated DB connection instead of thousands of HTTP requests.
   const fixture = new pg.Pool({connectionString:dbUrl,connectionTimeoutMillis:5000});
