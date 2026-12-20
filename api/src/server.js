@@ -47,6 +47,9 @@ import { syncDefinitions } from './achievements.js';
 import { catalogConfigured, translationConfigured, refreshPlatformCounts, applyMobileSeed } from './catalog.js';
 import { ensureAvatarDir } from './social.js';
 
+import { registerMultiverseCatalog } from './multiverse-catalog.js';
+await registerMultiverseCatalog(app, process.env.MULTIVERSE_CATALOG_FILE);
+
 const here = dirname(fileURLToPath(import.meta.url));
 const apiVersion = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8')).version;
 

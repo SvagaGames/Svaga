@@ -17,6 +17,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check src/extras.js && node --check src/social.js && node --check src/account-security.js && node --check src/core.js && node --check src/auth.js && node --check src/server.js
+      - run: npm ci
       - run: npm test
 
   postgres-integration:
