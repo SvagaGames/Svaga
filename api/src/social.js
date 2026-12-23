@@ -49,7 +49,7 @@ app.get('/v1/library', { preHandler: authenticate }, async (req) => {
   if (status) {
     if (!STATUSES.includes(status)) throw httpError(400, 'invalid_status');
     params.push(status);
-    where.push(status === 'backlog' ? `(status = ${params.length} OR (status = 'completed' AND planned_on IS NOT NULL))` : `status = ${params.length}`);
+    where.push(status === 'backlog' ? `(status = $${params.length} OR (status = 'completed' AND planned_on IS NOT NULL))` : `status = $${params.length}`);
   }
   if (favorite === 'true') where.push('favorite = true');
   const r = await pool.query(
