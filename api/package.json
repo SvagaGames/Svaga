@@ -1,6 +1,6 @@
 {
   "name": "svaga-archive-api",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "Shared Svaga backend: Svaga ID, game catalog, library, achievements, Telegram and MAX Mini Apps",

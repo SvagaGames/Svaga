@@ -10,8 +10,9 @@ import os from 'node:os';
 import { statfs, readFile } from 'node:fs/promises';
 import { app, pool, httpError, requireCreator, env, reqStats } from './core.js';
 import { bingoBalance, bingoSwap } from './flair.js';
-import { platformQuality, storyOrders, setStoryOrder, resetStoryOrder, applyMobileSeed } from './catalog.js';
+import { platformQuality, storyOrders, setStoryOrder, resetStoryOrder, applyMobileSeed, recentCatalogEditors, searchCatalogEditors, catalogHistoryRows } from './catalog.js';
 import { tellCreators } from './telegram.js';
+import { qualityRows } from './catalog-quality.js';
 
 const STARTED = Date.now();
 
@@ -129,12 +130,12 @@ async function catalogReport() {
     ];
     sections.push({ title: name, note: id === 34 ? 'Android: игры из IGDB, которые уже встречались игрокам Svaga Archive (у IGDB карточки полные).' : null, columns: ['Проверка', 'Игр'], rows });
     const examples = [
-      ...q.lists.noYear.slice(0, 15).map((g) => ({ cells: [g.name, 'нет года', `#${g.id}`] })),
-      ...q.lists.noCover.filter((g) => !q.lists.noYear.some((x) => x.id === g.id)).slice(0, 15).map((g) => ({ cells: [g.name, 'нет обложки', `#${g.id}`] })),
-      ...q.lists.dupes.slice(0, 10).map((d) => ({ cells: [d.map((g) => g.name).join(' / '), 'дубль?', d.map((g) => `#${g.id}`).join(' ')], tone: 'red' })),
+      ...qualityRows(q.lists),
+      ...q.lists.dupes.slice(0, 10).map((d) => ({ cells: [d.map((g) => g.name).join(' / '), 'дубль?', d.map((g) => `#${g.id}`).join(' ')], tone: 'red', actions: d.filter(g => g.editor).slice(0, 8).map(g => ({ ...g.editor, label: `Редактировать #${g.id}` })) })),
     ];
-    if (examples.length) sections.push({ title: `${name}: что поправить`, note: 'Номер — id игры: её можно открыть поиском в каталоге и исправить карточку.', columns: ['Игра', 'Проблема', 'id'], rows: examples });
+    if (examples.length) sections.push({ title: `${name}: что поправить`, note: '«Дополнить» заполняет только отсутствующие поля локальной карточки. «Редактировать карточку» позволяет изменить заполненные поля. IGDB и возможные дубли требуют отдельной проверки; автоматически ничего не объединяется.', columns: ['Игра', 'Проблема', 'id'], rows: examples });
   }
+  sections.push({ title: 'Последние 60 локальных карточек', note: 'Включая карточки без пропусков, для исправления уже внесённых сведений.', columns: ['Игра', 'Платформы', 'id'], rows: await recentCatalogEditors() });
   return {
     id: 'catalog', title: 'Карточки J2ME, Symbian и Android', at: new Date(), summary, sections,
     actions: [{ label: 'Добавить стартовый набор ещё раз', method: 'POST', path: '/v1/admin/catalog/mobile-seed', confirm: 'Добавить недостающие игры стартового набора Java ME и Symbian? Удалённые не вернутся.' }],
@@ -146,14 +147,14 @@ async function storyReport() {
   const ownKeys = new Set(own.map((o) => o.title.toLowerCase()));
   const edit = (title, games) => ({
     label: 'Изменить', method: 'PUT', path: '/v1/admin/story-orders', body: { title },
-    fields: [{ name: 'games', label: 'Игры по порядку сюжета, по одной в строке («Название|год», если названия совпадают)', multiline: true, value: games.join('\n') }],
+    fields: [{ name: 'games', label: 'Игры по порядку сюжета, по одной в строке: #ID карточки или прежний формат Название|год', multiline: true, value: games.join('\n') }],
   });
   return {
     id: 'story', title: 'Хронология внутри игровых миров', at: new Date(),
     summary: [{ label: 'Готовых порядков', value: String(seed.length) }, { label: 'Своих и изменённых', value: String(own.length) }],
     sections: [{
       title: 'Свои порядки',
-      note: 'Порядок со списком игр заменяет готовый; пустой список выключает хронологию у серии. Название — как у серии в каталоге (например «Metal Gear»).',
+      note: 'Порядок со списком игр заменяет готовый; пустой список выключает хронологию у серии. Для независимого мира укажите произвольное название и не менее двух #ID существующих карточек, по одному в строке. Не смешивайте ID и названия.',
       columns: ['Серия', 'Игр', 'Изменено'],
       rows: own.map((o) => ({
         cells: [o.title, o.games.length ? String(o.games.length) : 'выключено', new Date(o.updated_at).toISOString().slice(0, 10)],
@@ -169,24 +170,46 @@ async function storyReport() {
     }],
     actions: [{
       label: 'Новый порядок', method: 'PUT', path: '/v1/admin/story-orders',
-      fields: [{ name: 'title', label: 'Серия' }, { name: 'games', label: 'Игры по порядку сюжета, по одной в строке', multiline: true }],
+      fields: [{ name: 'title', label: 'Серия' }, { name: 'games', label: 'Игры по порядку сюжета: #ID карточки, по одному в строке', multiline: true }],
     }],
   };
 }
 
-const REPORTS = { server: serverReport, bingo: bingoReport, catalog: catalogReport, story: storyReport };
+async function catalogSearchReport(query) {
+  let page;
+  try { page = await searchCatalogEditors(query); }
+  catch (e) { if (['invalid_catalog_query', 'invalid_catalog_offset', 'invalid_game'].includes(e.message)) throw httpError(400, e.message); throw e; }
+  return {
+    id: 'catalog-search', title: 'Поиск локальных карточек', at: new Date(),
+    summary: [{ label: 'Показано', value: String(page.rows.length) }, { label: 'Страница', value: String(page.offset / 40 + 1) }],
+    sections: [{ title: 'Карточки', note: page.hasMore ? 'Есть ещё карточки на следующей странице.' : null,
+      columns: ['Игра', 'Платформы', 'ID'], rows: page.rows }],
+  };
+}
+
+async function catalogHistoryReport() {
+  const rows=await catalogHistoryRows();
+  return {id:'catalog-history',title:'История изменений карточек',at:new Date(),
+    summary:[{label:'Последние изменения',value:String(rows.length)}],
+    sections:[{title:'Журнал',note:'Показаны последние 100 операций. Отмена доступна только для последнего изменения конкретной карточки, если после него данные не менялись.',
+      columns:['Карточка','Изменения','Дата','Создатель'],rows}]};
+}
+
+const REPORTS = { server: serverReport, bingo: bingoReport, catalog: catalogReport, story: storyReport, 'catalog-search': catalogSearchReport, 'catalog-history': catalogHistoryReport };
 const TITLES = [
   { id: 'server', title: 'Сервер', icon: '🖥️' },
   { id: 'bingo', title: 'Баланс ретро-бинго', icon: '🎯' },
   { id: 'catalog', title: 'Карточки J2ME, Symbian и Android', icon: '📱' },
   { id: 'story', title: 'Хронология внутри игровых миров', icon: '🧭' },
+  { id: 'catalog-search', title: 'Поиск локальных карточек', icon: '🔎' },
+  { id: 'catalog-history', title: 'История изменений карточек', icon: '📝' },
 ];
 
 app.get('/v1/admin/reports', { preHandler: requireCreator }, async () => ({ items: TITLES }));
 app.get('/v1/admin/reports/:id', { preHandler: requireCreator }, async (req) => {
   const f = REPORTS[req.params.id];
-  if (!f) throw httpError(404, 'not_found');
-  return f();
+  if (!Object.hasOwn(REPORTS, req.params.id)) throw httpError(404, 'not_found');
+  return f(req.query);
 });
 
 app.post('/v1/admin/bingo/swap', { preHandler: requireCreator }, async (req) => {

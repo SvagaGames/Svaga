@@ -86,6 +86,10 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS featured_achievements text[] NOT NULL
 ALTER TABLE users ADD COLUMN IF NOT EXISTS ach_initialized boolean NOT NULL DEFAULT false;
 
 ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS used_at timestamptz;
+-- Additive; existing refresh tokens remain valid.
+ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS family_id uuid;
+ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS family_started_at timestamptz;
+CREATE INDEX IF NOT EXISTS refresh_tokens_family_idx ON refresh_tokens(user_id, family_id);
 
 -- statuses: "wishlist" is gone (merged into "backlog"), "wont_play" is new
 DO $$ BEGIN
@@ -479,6 +483,8 @@ CREATE INDEX IF NOT EXISTS life_party_member_user_idx ON life_party_member(user_
 
 -- the platform a game was completed on (one of the game's platforms, by name)
 ALTER TABLE user_games ADD COLUMN IF NOT EXISTS completed_on text;
+-- Independent planned replays; existing libraries retain their current status.
+ALTER TABLE user_games ADD COLUMN IF NOT EXISTS planned_on text;
 
 -- 1.0 (December): events (The Game Awards predictions), news comments and likes, the creator's queue of user games
 CREATE TABLE IF NOT EXISTS event_predictions (
@@ -1135,3 +1141,16 @@ CREATE TABLE IF NOT EXISTS max_links (
   lang       text NOT NULL DEFAULT 'ru',
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Creator catalog edit history; snapshots survive deletion of a catalog card.
+CREATE TABLE IF NOT EXISTS catalog_card_changes (
+  id bigserial PRIMARY KEY,
+  game_id integer NOT NULL,
+  actor uuid REFERENCES users(id) ON DELETE SET NULL,
+  kind text NOT NULL CHECK (kind IN ('edit','fill','undo')),
+  before_card jsonb NOT NULL,
+  after_card jsonb NOT NULL,
+  restores_id bigint,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS catalog_card_changes_game_idx ON catalog_card_changes(game_id,id DESC);

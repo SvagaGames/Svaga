@@ -24,7 +24,7 @@ const userIdOf = (req) => {
 // ---------- library ----------
 const libRow = (x) => ({
   gameId: x.igdb_id, status: x.status, rating: x.rating, note: x.note, favorite: x.favorite,
-  updatedAt: x.updated_at, addedAt: x.added_at, completedAt: x.completed_at, completedOn: onJoined(x.completed_on), completedOnList: onList(x.completed_on),
+  updatedAt: x.updated_at, addedAt: x.added_at, completedAt: x.completed_at, completedOn: onJoined(x.completed_on), completedOnList: onList(x.completed_on), plannedOn: onList(x.planned_on),
 });
 
 // Serialize partial edits to the same game, even when its library row does not exist yet.
@@ -49,23 +49,23 @@ app.get('/v1/library', { preHandler: authenticate }, async (req) => {
   if (status) {
     if (!STATUSES.includes(status)) throw httpError(400, 'invalid_status');
     params.push(status);
-    where.push(`status = $${params.length}`);
+    where.push(status === 'backlog' ? `(status = $${params.length} OR (status = 'completed' AND planned_on IS NOT NULL))` : `status = $${params.length}`);
   }
   if (favorite === 'true') where.push('favorite = true');
   const r = await pool.query(
-    `SELECT igdb_id, status, rating, note, favorite, updated_at, added_at, completed_at, completed_on
+    `SELECT igdb_id, status, rating, note, favorite, updated_at, added_at, completed_at, completed_on, planned_on
        FROM user_games WHERE ${where.join(' AND ')} ORDER BY updated_at DESC, igdb_id DESC`, params);
   return { items: r.rows.map(libRow) };
 });
 
-app.put('/v1/library/:gameId', { preHandler: authenticate }, async (req) => {
+async function updateLibrary(req) {
   const gameId = gameIdOf(req.params.gameId);
   const body = req.body ?? {};
   const result = await withLibraryWriteLock(req.userId, gameId, async (db) => {
     const prev = (await db.query(
-      'SELECT status, rating, note, favorite, added_at, completed_at, rated_at, completed_on FROM user_games WHERE user_id=$1 AND igdb_id=$2 FOR UPDATE',
+      'SELECT status, rating, note, favorite, added_at, completed_at, rated_at, completed_on, planned_on FROM user_games WHERE user_id=$1 AND igdb_id=$2 FOR UPDATE',
       [req.userId, gameId])).rows[0];
-    const cur = prev ?? { status: null, rating: null, note: null, favorite: false, added_at: null, completed_at: null, rated_at: null, completed_on: null };
+    const cur = prev ?? { status: null, rating: null, note: null, favorite: false, added_at: null, completed_at: null, rated_at: null, completed_on: null, planned_on: null };
     let { status, rating, note, favorite } = cur;
     if ('status' in body) {
       if (body.status !== null && !STATUSES.includes(body.status)) throw httpError(400, 'invalid_status');
@@ -94,6 +94,18 @@ app.put('/v1/library/:gameId', { preHandler: authenticate }, async (req) => {
       completedOn = uniq.length ? uniq.join('\n') : null;
     }
     if (status !== 'completed') completedOn = null;
+    // A plan is independent of the main completed status. Overlap means a replay.
+    let plannedOn = cur.planned_on;
+    if ('plannedOn' in body) {
+      const raw = body.plannedOn;
+      if (!Array.isArray(raw) || raw.length > 12 || raw.some(x => typeof x !== 'string' || !x.trim() || x.length > 80 || /[\r\n]/.test(x)))
+        throw httpError(400, 'invalid_planned_on');
+      const uniq = [...new Set(raw.map(x => x.trim()))];
+      if (uniq.length && (status !== 'completed' || !completedOn))
+        throw httpError(400, 'platform_plan_requires_completion');
+      plannedOn = uniq.length ? uniq.join('\n') : null;
+    }
+    if (status !== 'completed' || !completedOn) plannedOn = null;
     // the client may report when an offline change was really made
     const at = Number(body.at);
     const when = Number.isFinite(at) && at > 0 && at <= Date.now() + 60000 && at > Date.now() - 30 * 86400000 ? new Date(at) : new Date();
@@ -102,19 +114,22 @@ app.put('/v1/library/:gameId', { preHandler: authenticate }, async (req) => {
     const completedAt = status === 'completed' ? (cur.status === 'completed' && cur.completed_at ? cur.completed_at : when) : null;
     const ratedAt = rating !== null ? (cur.rating === rating && cur.rated_at ? cur.rated_at : when) : null;
     await db.query(
-      `INSERT INTO user_games (user_id, igdb_id, status, rating, note, favorite, updated_at, added_at, completed_at, rated_at, completed_on)
-       VALUES ($1,$2,$3,$4,$5,$6, now(), $7, $8, $9, $10)
+      `INSERT INTO user_games (user_id, igdb_id, status, rating, note, favorite, updated_at, added_at, completed_at, rated_at, completed_on, planned_on)
+       VALUES ($1,$2,$3,$4,$5,$6, now(), $7, $8, $9, $10,$11)
        ON CONFLICT (user_id, igdb_id) DO UPDATE
          SET status=EXCLUDED.status, rating=EXCLUDED.rating, note=EXCLUDED.note, favorite=EXCLUDED.favorite,
              updated_at=now(), added_at=EXCLUDED.added_at, completed_at=EXCLUDED.completed_at, rated_at=EXCLUDED.rated_at,
-             completed_on=EXCLUDED.completed_on`,
-      [req.userId, gameId, status, rating, note, favorite, addedAt, completedAt, ratedAt, completedOn]);
-    return { gameId, status, rating, note, favorite, completedOn: onJoined(completedOn), completedOnList: onList(completedOn) };
+             completed_on=EXCLUDED.completed_on, planned_on=EXCLUDED.planned_on`,
+      [req.userId, gameId, status, rating, note, favorite, addedAt, completedAt, ratedAt, completedOn, plannedOn]);
+    return { gameId, status, rating, note, favorite, completedOn: onJoined(completedOn), completedOnList: onList(completedOn), plannedOn: onList(plannedOn) };
   });
   touchActivity(req.userId, req.tz).catch(() => {});
   const fresh = await evaluate(req.userId).catch(() => []);
   return { ...result, achievements: fresh };
-});
+}
+app.put('/v1/library/:gameId', { preHandler: authenticate }, updateLibrary);
+// A separate route fails closed on older servers rather than silently dropping plans.
+app.put('/v1/library/:gameId/platform-plan', { preHandler: authenticate }, updateLibrary);
 
 app.delete('/v1/library/:gameId', { preHandler: authenticate }, async (req) => {
   const gameId = gameIdOf(req.params.gameId);

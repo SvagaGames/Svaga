@@ -1,3 +1,8 @@
+import { parseQualityFields } from './catalog-quality.js';
+import { cardEditorAction, parseCardEdit } from './catalog-card-editor.js';
+import { snapshotCard, sameCard, changedCardFields, recordCardChange, validateUndo, resolveEditedPlatforms } from './catalog-card-history.js';
+import { readCatalogSearchPage } from './catalog-search.js';
+import { mergeCardBlock, mergeReferenceBlock, mergePreview, MOVABLE, LOCK_TABLES } from './catalog-merge-guard.js';
 // Game catalog: IGDB proxy with DB cache, custom (user-added) games, platforms, translations.
 import { readFileSync } from 'node:fs';
 import {
@@ -562,6 +567,9 @@ const SERIES_SKIP = new Set([3, 5, 12, 13, 14]); // bundles, mods, forks, packs,
 app.get('/v1/catalog/games/:id/series', { preHandler: authOptional }, async (req) => {
   const id = gameIdOf(req);
   const empty = { name: null, kind: null, main: [], spinoffs: [], remakes: [], related: [], timeline: [] };
+  // Explicit Creator worlds also work for custom games and games without IGDB collections.
+  const manual = await explicitStoryFor(id);
+  if (manual) return manual;
   if (id >= CUSTOM_ID_BASE || !catalogConfigured()) return empty;
   const base = (await igdbFirst('games', [
     `fields name,collections.name,franchises.name,game_type,parent_game,version_parent; where id = ${id}; limit 1;`,
@@ -608,7 +616,7 @@ app.get('/v1/catalog/games/:id/series', { preHandler: authOptional }, async (req
   const order = await storyOrderFor([...cols.map((c) => c.name), ...frs.map((f) => f.name)]);
   const ids = order ? storyIds(order, [...out.main, ...out.spinoffs, ...out.remakes]) : [];
   const release = tl.map(([g]) => g.id).filter((x) => ids.includes(x));
-  out.story = ids.length >= 2 && ids.join() !== release.join() ? ids : [];
+  out.story = ids.length >= 2 && (order.source === 'creator' || ids.join() !== release.join()) ? ids : [];
   out.storySource = out.story.length ? order.source : null;
   return out;
 });
@@ -631,6 +639,8 @@ export async function storyOrderFor(names) {
   for (const k of keys) {
     const o = own.find((x) => x.key_norm === k);
     if (o) return o.games.length ? { title: o.title, games: o.games, source: 'creator' } : null;
+  }
+  for (const k of keys) {
     const seed = STORY_SEED.get(k);
     if (seed) return { ...seed, source: 'seed' };
   }
@@ -642,6 +652,12 @@ function storyIds(order, games) {
   const used = new Set();
   const ids = [];
   for (const line of order.games) {
+    const explicit = /^#([1-9]\d*)$/.exec(String(line));
+    if (explicit) {
+      const g = games.find((g) => g.id === Number(explicit[1]) && !used.has(g.id));
+      if (g) { used.add(g.id); ids.push(g.id); }
+      continue;
+    }
     const [name, y] = String(line).split('|');
     const n = norm(name);
     const year = y ? Number(y) : null;
@@ -650,6 +666,23 @@ function storyIds(order, games) {
     for (const g of hits) { used.add(g.id); ids.push(g.id); }
   }
   return ids;
+}
+
+// Existing text[] storage remains compatible; #ID entries are stable catalog references.
+async function explicitStoryFor(id) {
+  const rows = (await pool.query(
+    'SELECT title, games FROM story_orders WHERE $1 = ANY(games) ORDER BY updated_at DESC, key_norm LIMIT 1',
+    ['#' + id])).rows;
+  if (!rows.length) return null;
+  const row = rows[0];
+  const ids = [...new Set(row.games.filter((x) => /^#[1-9]\d*$/.test(x)).map((x) => Number(x.slice(1))))];
+  const cards = [];
+  for (let i = 0; i < ids.length; i += 50) cards.push(...await gamesByIds(ids.slice(i, i + 50)));
+  if (cards.length < 2 || !cards.some((g) => g.id === id)) return null;
+  const timeline = [...cards].sort((a,b) => String(a.releaseDate ?? '9999').localeCompare(String(b.releaseDate ?? '9999')))
+    .map((g) => ({ id: g.id, kind: 'main', year: g.releaseDate ? Number(String(g.releaseDate).slice(0,4)) : null }));
+  return { name: row.title, kind: 'creator', main: cards, spinoffs: [], remakes: [], related: [],
+    timeline, story: cards.map((g) => g.id), storySource: 'creator' };
 }
 
 export function storyOrders() {
@@ -663,6 +696,17 @@ export async function setStoryOrder(title, games, userId) {
   const t = String(title ?? '').trim().slice(0, 120);
   if (t.length < 2) throw httpError(400, 'invalid_name');
   const list = (Array.isArray(games) ? games : String(games ?? '').split('\n')).map((x) => String(x).trim()).filter(Boolean).slice(0, 80);
+  const explicit = list.some((x) => x.startsWith('#'));
+  if (explicit) {
+    if (list.length < 2 || list.some((x) => !/^#[1-9]\d*$/.test(x))) throw httpError(400, 'invalid_story_games');
+    const ids = list.map((x) => Number(x.slice(1)));
+    if (ids.some((x) => !Number.isSafeInteger(x) || x > 2147483647) || new Set(ids).size !== ids.length) throw httpError(400, 'invalid_story_games');
+    for (let i = 0; i < ids.length; i += 50) {
+      const chunk = ids.slice(i, i + 50);
+      const found = await gamesByIds(chunk);
+      if (found.length !== chunk.length) throw httpError(400, 'invalid_story_games');
+    }
+  }
   await pool.query(
     `INSERT INTO story_orders (key_norm, title, games, updated_by, updated_at) VALUES ($1, $2, $3, $4, now())
      ON CONFLICT (key_norm) DO UPDATE SET title = EXCLUDED.title, games = EXCLUDED.games, updated_by = EXCLUDED.updated_by, updated_at = now()`,
@@ -1266,16 +1310,151 @@ export async function applyMobileSeed() {
   return { added, tagged };
 }
 
+// Fill missing fields only. Existing values, game ID, platforms and all user data stay untouched.
+app.put('/v1/admin/catalog/cards/:id', { preHandler: requireCreator }, async (req) => {
+  const id = gameIdOf(req);
+  if (id < CUSTOM_ID_BASE || id > 2147483647) throw httpError(400, 'not_custom');
+  let v;
+  try { v = parseQualityFields(req.body); }
+  catch (e) { throw httpError(400, e.message); }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const old = (await client.query('SELECT * FROM custom_games WHERE id=$1 FOR UPDATE', [id])).rows[0];
+    if (!old) throw httpError(404, 'not_found');
+    const r = await client.query(
+    `UPDATE custom_games SET
+       release_date = COALESCE(release_date, $2::date),
+       cover_url = COALESCE(NULLIF(cover_url, ''), $3::text, cover_url),
+       summary = COALESCE(NULLIF(summary, ''), $4::text, summary),
+       developers = CASE WHEN COALESCE(cardinality(developers), 0) = 0 AND $5::text[] IS NOT NULL THEN $5::text[] ELSE developers END
+     WHERE id = $1 AND (
+       (release_date IS NULL AND $2::date IS NOT NULL) OR
+       (COALESCE(cover_url, '') = '' AND $3::text IS NOT NULL) OR
+       (COALESCE(summary, '') = '' AND $4::text IS NOT NULL) OR
+       (COALESCE(cardinality(developers), 0) = 0 AND $5::text[] IS NOT NULL)
+     ) RETURNING *`,
+    [id, v.year, v.coverUrl, v.summary, v.developers]);
+    if (!r.rowCount) throw httpError(409, 'catalog_fields_already_filled');
+    await recordCardChange(client, {id, actor:req.userId, kind:'fill', before:snapshotCard(old), after:snapshotCard(r.rows[0])});
+    await client.query('COMMIT');
+    return publicGame(mapCustom(r.rows[0]));
+  } catch (e) { await client.query('ROLLBACK'); throw e; }
+  finally { client.release(); }
+});
+
+// Full editor for local cards only: the form is versioned to avoid stale writes.
+app.get('/v1/admin/catalog/cards/:id/editor', { preHandler: requireCreator }, async (req) => {
+  const id = gameIdOf(req);
+  if (id < CUSTOM_ID_BASE || id > 2147483647) throw httpError(400, 'not_custom');
+  const r = await pool.query('SELECT * FROM custom_games WHERE id = $1', [id]);
+  if (!r.rowCount) throw httpError(404, 'not_found');
+  return { action: cardEditorAction(mapCustom(r.rows[0])) };
+});
+
+app.put('/v1/admin/catalog/cards/:id/edit', { preHandler: requireCreator }, async (req) => {
+  const id = gameIdOf(req);
+  if (id < CUSTOM_ID_BASE || id > 2147483647) throw httpError(400, 'not_custom');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const old = await client.query('SELECT * FROM custom_games WHERE id = $1 FOR UPDATE', [id]);
+    if (!old.rowCount) throw httpError(404, 'not_found');
+    const row = old.rows[0], current = mapCustom(row);
+    let v, platforms = row.platforms;
+    try {
+      v = parseCardEdit(req.body, current);
+      if (!sameCard(v.platformIds,current.platformIds)) {
+        const known = (await client.query('SELECT id,name FROM platform_info WHERE id=ANY($1::int[])', [v.platformIds])).rows;
+        platforms = resolveEditedPlatforms(v.platformIds, current.platformIds.map((id,i)=>({id,name:current.platforms[i]})), known);
+      }
+    } catch (e) {
+      if (e.message === 'catalog_card_changed') throw httpError(409, e.message);
+      if (['invalid_platform','invalid_name','invalid_year','invalid_cover','invalid_catalog_field'].includes(e.message)) throw httpError(400, e.message);
+      throw e;
+    }
+    const next = { name:v.name, name_norm:v.name===row.name ? row.name_norm : norm(v.name),
+      release_date:v.releaseDate, cover_url:v.coverUrl, summary:v.summary, genres:v.genres, developers:v.developers, platforms };
+    const r = await writeCatalogSnapshot(client,id,next);
+    await recordCardChange(client,{id,actor:req.userId,kind:'edit',before:snapshotCard(row),after:snapshotCard(r)});
+    await client.query('COMMIT');
+    return publicGame(mapCustom(r));
+  } catch (e) { await client.query('ROLLBACK'); throw e; }
+  finally { client.release(); }
+});
+
+async function writeCatalogSnapshot(client,id,v) {
+  const r = await client.query(
+    `UPDATE custom_games SET name=$2, name_norm=$3, release_date=$4::date, cover_url=$5,
+      summary=$6, genres=$7::text[], developers=$8::text[], platforms=$9::jsonb WHERE id=$1 RETURNING *`,
+    [id,v.name,v.name_norm,v.release_date,v.cover_url,v.summary,v.genres,v.developers,JSON.stringify(v.platforms)]);
+  return r.rows[0];
+}
+
+app.post('/v1/admin/catalog/cards/:id/undo', { preHandler:requireCreator }, async req=>{
+  const id=gameIdOf(req), changeId=String(req.body?.changeId ?? '');
+  if (id<CUSTOM_ID_BASE || id>2147483647 || !/^[1-9]\d{0,18}$/.test(changeId)) throw httpError(400,'invalid_game');
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const row=(await client.query('SELECT * FROM custom_games WHERE id=$1 FOR UPDATE',[id])).rows[0];
+    if (!row) throw httpError(404,'not_found');
+    const last=(await client.query('SELECT * FROM catalog_card_changes WHERE game_id=$1 ORDER BY id DESC LIMIT 1',[id])).rows[0];
+    const before=snapshotCard(row);
+    let restored;
+    try { restored=validateUndo(before,last,changeId); }
+    catch (e) { throw httpError(409,e.message); }
+    const next=await writeCatalogSnapshot(client,id,restored);
+    await recordCardChange(client,{id,actor:req.userId,kind:'undo',before,after:snapshotCard(next),restores:last.id});
+    await client.query('COMMIT');
+    return publicGame(mapCustom(next));
+  } catch(e) { await client.query('ROLLBACK'); throw e; }
+  finally { client.release(); }
+});
+
+export async function catalogHistoryRows() {
+  const r=await pool.query(`SELECT h.*, u.display_name, to_jsonb(c) AS current_card,
+    NOT EXISTS (SELECT 1 FROM catalog_card_changes newer WHERE newer.game_id=h.game_id AND newer.id>h.id) AS latest
+    FROM catalog_card_changes h LEFT JOIN users u ON h.actor=u.id
+    LEFT JOIN custom_games c ON h.game_id=c.id ORDER BY h.id DESC LIMIT 100`);
+  return r.rows.map(h=>{
+    const fields=changedCardFields(h.before_card,h.after_card).join(', ');
+    const canUndo=h.latest && h.current_card && sameCard(snapshotCard(h.current_card),h.after_card);
+    return {cells:[h.after_card.name+' #'+h.game_id, ({edit:'Редактирование',fill:'Дополнение',undo:'Откат'})[h.kind]+' · '+(fields||'—'),
+      new Date(h.created_at).toISOString().slice(0,16).replace('T',' ')+' UTC',h.display_name||'—'],
+      actions:canUndo?[{label:'Отменить изменение', method:'POST',path:'/v1/admin/catalog/cards/'+h.game_id+'/undo',
+        body:{changeId:String(h.id)},confirm:'Восстановить предыдущую версию карточки? Изменения: '+fields+'. Операция будет записана в журнал.'}]:[]};
+  });
+}
+
+export async function recentCatalogEditors() {
+  const r = await pool.query(`SELECT c.* FROM custom_games c
+    WHERE NOT EXISTS (SELECT 1 FROM hidden_games h WHERE h.game_id = c.id)
+    ORDER BY c.id DESC LIMIT 60`);
+  return r.rows.map(row => {
+    const game = mapCustom(row);
+    return { cells: [game.name, game.platforms.join(', '), '#' + game.id], actions: [cardEditorAction(game)] };
+  });
+}
+
+export async function searchCatalogEditors(query) {
+  const page = await readCatalogSearchPage(pool, query);
+  return { ...page, rows: page.rows.map(row => {
+    const game = mapCustom(row);
+    return { cells: [game.name, game.platforms.join(', '), '#' + game.id], actions: [cardEditorAction(game)] };
+  }) };
+}
+
 /** For the Creator: how complete the cards of a platform are. */
 export async function platformQuality(platformId) {
   const rows = (await pool.query(
-    `SELECT cg.id, cg.name, cg.release_date, cg.cover_url, cg.summary, cg.developers, cg.genres FROM custom_games cg
+    `SELECT cg.id, cg.name, cg.release_date, cg.cover_url, cg.summary, cg.developers, cg.genres, cg.platforms FROM custom_games cg
       WHERE cg.platforms @> $1::jsonb OR cg.id IN (SELECT game_id FROM game_extra_platforms WHERE platform_id = $2)
      UNION ALL
-     SELECT gm.game_id, gm.name, make_date(gm.release_year, 1, 1), 'igdb', 'igdb', '{igdb}'::text[], '{igdb}'::text[]
+     SELECT gm.game_id, gm.name, make_date(gm.release_year, 1, 1), 'igdb', 'igdb', '{igdb}'::text[], '{igdb}'::text[], '[]'::jsonb
        FROM game_meta gm
       WHERE gm.game_id < $3 AND ($2 = ANY(gm.platform_ids) OR gm.game_id IN (SELECT game_id FROM game_extra_platforms WHERE platform_id = $2))`,
-    [JSON.stringify([{ id: platformId }]), platformId, CUSTOM_ID_BASE]).catch(() => ({ rows: [] }))).rows;
+    [JSON.stringify([{ id: platformId }]), platformId, CUSTOM_ID_BASE])).rows;
   const miss = (f) => rows.filter(f);
   const noYear = miss((r) => !r.release_date);
   const noCover = miss((r) => !r.cover_url);
@@ -1287,10 +1466,10 @@ export async function platformQuality(platformId) {
     groups.set(k, [...(groups.get(k) ?? []), r]);
   }
   const dupes = [...groups.values()].filter((g) => g.length > 1);
-  const pick = (list) => list.slice(0, 40).map((r) => ({ id: r.id, name: r.name, year: r.release_date ? Number(String(r.release_date instanceof Date ? r.release_date.toISOString() : r.release_date).slice(0, 4)) : null }));
+  const pick = (list) => list.slice(0, 40).map((r) => ({ id: r.id, name: r.name, custom: r.id >= CUSTOM_ID_BASE, editor: r.id >= CUSTOM_ID_BASE ? cardEditorAction(mapCustom(r)) : null, year: r.release_date ? Number(String(r.release_date instanceof Date ? r.release_date.toISOString() : r.release_date).slice(0, 4)) : null }));
   return {
     total: rows.length, noYear: noYear.length, noCover: noCover.length, noText: noText.length, noDev: noDev.length, dupes: dupes.length,
-    lists: { noYear: pick(noYear), noCover: pick(noCover), noText: pick(noText), dupes: dupes.slice(0, 20).map((g) => pick(g)) },
+    lists: { noYear: pick(noYear), noCover: pick(noCover), noText: pick(noText), noDev: pick(noDev), dupes: dupes.slice(0, 20).map((g) => pick(g)) },
   };
 }
 
@@ -1353,25 +1532,40 @@ app.post('/v1/admin/user-games/:id/keep', { preHandler: requireCreator }, async 
   return { ok: true };
 });
 
-/** Moves everything that points at the user game to the other one, then removes the user game. */
-app.post('/v1/admin/user-games/:id/merge', { preHandler: requireCreator }, async (req) => {
+/** Merge a verified duplicate only when no user records or unsupported references would be lost. */
+async function mergeUserGame(req, preview) {
   const id = gameIdOf(req);
   const into = Number(req.body?.intoId);
-  if (id < CUSTOM_ID_BASE) throw httpError(400, 'not_custom');
-  if (!Number.isInteger(into) || into <= 0 || into === id) throw httpError(400, 'invalid_target');
+  if (id < CUSTOM_ID_BASE || id > 2147483647) throw httpError(400, 'not_custom');
+  if (!Number.isInteger(into) || into <= 0 || into > 2147483647 || into === id) throw httpError(400, 'invalid_target');
+  // Check IGDB before entering the transaction. Never accept an arbitrary target ID.
+  const target = into < CUSTOM_ID_BASE ? (await gamesByIds([into]))[0] : null;
+  if (into < CUSTOM_ID_BASE && !target) throw httpError(404, 'not_found');
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-    // libraries: keep the player's existing row for the target if there is one
-    await client.query(`DELETE FROM user_games a USING user_games b WHERE a.igdb_id = $1 AND b.igdb_id = $2 AND a.user_id = b.user_id`, [id, into]);
-    await client.query('UPDATE user_games SET igdb_id = $2 WHERE igdb_id = $1', [id, into]);
-    await client.query(`DELETE FROM user_playtime a USING user_playtime b WHERE a.igdb_id = $1 AND b.igdb_id = $2 AND a.user_id = b.user_id`, [id, into]);
-    await client.query('UPDATE user_playtime SET igdb_id = $2 WHERE igdb_id = $1', [id, into]);
-    await client.query(`DELETE FROM user_list_items a USING user_list_items b WHERE a.game_id = $1 AND b.game_id = $2 AND a.list_id = b.list_id`, [id, into]);
-    await client.query('UPDATE user_list_items SET game_id = $2 WHERE game_id = $1', [id, into]);
-    await client.query('UPDATE user_collection SET game_id = $2 WHERE game_id = $1', [id, into]);
-    await client.query('UPDATE game_comments SET game_id = $2 WHERE game_id = $1', [id, into]);
-    await client.query('UPDATE ru_translations SET game_id = $2 WHERE game_id = $1', [id, into]);
+    await client.query(preview ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
+    if (!preview) {
+      await client.query("SET LOCAL lock_timeout = '3s'");
+      // Prevent a concurrent write between the checks and the ID migration.
+      await client.query('LOCK TABLE ' + LOCK_TABLES.join(', ') + ' IN SHARE ROW EXCLUSIVE MODE');
+    }
+    const sourceRow = (await client.query('SELECT * FROM custom_games WHERE id = $1', [id])).rows[0];
+    if (!sourceRow) throw httpError(404, 'not_found');
+    const targetRow = into >= CUSTOM_ID_BASE ? (await client.query('SELECT * FROM custom_games WHERE id = $1', [into])).rows[0] : null;
+    const targetGame = targetRow ? mapCustom(targetRow) : target;
+    if (!targetGame || (await client.query('SELECT 1 FROM hidden_games WHERE game_id=$1', [into])).rowCount) throw httpError(404, 'not_found');
+    const block = mergeCardBlock(mapCustom(sourceRow), targetGame, !!(sourceRow.source || sourceRow.ext_id))
+      || await mergeReferenceBlock(client, id, into);
+    if (preview) {
+      const result = await mergePreview(client,id,into,mapCustom(sourceRow),targetGame,block);
+      await client.query('COMMIT');
+      return result;
+    }
+    if (block) throw httpError(409, block);
+    // No DELETE of player records: a uniqueness conflict rolls back every update.
+    for (const [table, key] of MOVABLE) {
+      await client.query(`UPDATE ${table} SET ${key}=$2 WHERE ${key}=$1`, [id, into]);
+    }
     await client.query('DELETE FROM custom_games WHERE id = $1', [id]);
     await client.query('COMMIT');
   } catch (e) {
@@ -1381,7 +1575,10 @@ app.post('/v1/admin/user-games/:id/merge', { preHandler: requireCreator }, async
     client.release();
   }
   return { ok: true };
-});
+}
+// A dedicated read-only route fails closed (404) on older servers. Keep legacy previews safe on this server.
+app.post('/v1/admin/user-games/:id/merge-preview', { preHandler: requireCreator }, req => mergeUserGame(req, true));
+app.post('/v1/admin/user-games/:id/merge', { preHandler: requireCreator }, req => mergeUserGame(req, req.body?.preview === true));
 
 // ---------- user contributions: Russian translations of games (fan translations) ----------
 app.get('/v1/games/:id/ru-translations', { preHandler: authOptional }, async (req) => {
