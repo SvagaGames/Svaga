@@ -5,7 +5,7 @@ export const MOVABLE = [
   ['ru_translations', 'game_id'], ['release_follows', 'game_id'],
 ];
 export const BLOCKING = [
-  ['translations', 'game_id'], ['game_meta', 'game_id'], ['game_extra_platforms', 'game_id'],
+  ['catalog_card_changes', 'game_id'], ['translations', 'game_id'], ['game_meta', 'game_id'], ['game_extra_platforms', 'game_id'],
   ['game_emulator', 'game_id'], ['quiz_days', 'game_id'], ['game_ttb', 'game_id'],
   ['event_nominee_games', 'game_id'], ['speedrun_cache', 'game_id'], ['hidden_games', 'game_id'],
   ['vault_items', 'igdb_id'], ['news', 'game_id'], ['messages', 'game_id'],

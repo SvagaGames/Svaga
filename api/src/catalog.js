@@ -1533,7 +1533,7 @@ app.post('/v1/admin/user-games/:id/keep', { preHandler: requireCreator }, async 
 });
 
 /** Merge a verified duplicate only when no user records or unsupported references would be lost. */
-app.post('/v1/admin/user-games/:id/merge', { preHandler: requireCreator }, async (req) => {
+async function mergeUserGame(req, preview) {
   const id = gameIdOf(req);
   const into = Number(req.body?.intoId);
   if (id < CUSTOM_ID_BASE || id > 2147483647) throw httpError(400, 'not_custom');
@@ -1541,7 +1541,6 @@ app.post('/v1/admin/user-games/:id/merge', { preHandler: requireCreator }, async
   // Check IGDB before entering the transaction. Never accept an arbitrary target ID.
   const target = into < CUSTOM_ID_BASE ? (await gamesByIds([into]))[0] : null;
   if (into < CUSTOM_ID_BASE && !target) throw httpError(404, 'not_found');
-  const preview = req.body?.preview === true;
   const client = await pool.connect();
   try {
     await client.query(preview ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
@@ -1576,7 +1575,10 @@ app.post('/v1/admin/user-games/:id/merge', { preHandler: requireCreator }, async
     client.release();
   }
   return { ok: true };
-});
+}
+// A dedicated read-only route fails closed (404) on older servers. Keep legacy previews safe on this server.
+app.post('/v1/admin/user-games/:id/merge-preview', { preHandler: requireCreator }, req => mergeUserGame(req, true));
+app.post('/v1/admin/user-games/:id/merge', { preHandler: requireCreator }, req => mergeUserGame(req, req.body?.preview === true));
 
 // ---------- user contributions: Russian translations of games (fan translations) ----------
 app.get('/v1/games/:id/ru-translations', { preHandler: authOptional }, async (req) => {

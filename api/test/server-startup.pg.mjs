@@ -13,7 +13,7 @@ import { randomBytes } from 'node:crypto';
 const dbUrl = process.env.SVAGA_ACCOUNT_TEST_DB;
 const apiDir = fileURLToPath(new URL('../', import.meta.url));
 
-test('full API startup, library synchronization, avatar cleanup and version', { skip: !dbUrl, timeout: 90000 }, async t => {
+test('full API startup, library synchronization, avatar cleanup, Creator catalog and version', { skip: !dbUrl, timeout: 120000 }, async t => {
   const url = new URL(dbUrl);
   assert.equal(url.protocol, 'postgresql:');
   assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
@@ -192,5 +192,71 @@ test('full API startup, library synchronization, avatar cleanup and version', { 
   await assert.rejects(readFile(secondFile),{code:'ENOENT'});
   await request('GET','/v1/me/account/security',200,second.accessToken);
   assert.deepEqual((await request('GET','/v1/library',200,second.accessToken)).items.map(item=>item.gameId),[987654]);
+
+  // Real PostgreSQL regression tests for Creator operations. The player has only a normal account.
+  const creator = await makeUser('startup-creator@example.test');
+  const ct = creator.accessToken, pt = second.accessToken;
+  const catalogDb = new pg.Pool({connectionString:dbUrl,connectionTimeoutMillis:5000});
+  try {
+    await catalogDb.query("UPDATE users SET role='creator' WHERE id=$1",[creator.user.id]);
+    await catalogDb.query("INSERT INTO platform_info(id,name) VALUES(6,'PC'),(9,'PS3') ON CONFLICT DO NOTHING");
+    const card = async name => (await catalogDb.query(
+      "INSERT INTO custom_games(name,name_norm,summary,platforms) VALUES($1,lower($1),'Fixture description',$2::jsonb) RETURNING id",
+      [name,JSON.stringify([{id:6,name:'PC'}])])).rows[0].id;
+    const firstCard = await card('CI Story One'), secondCard = await card('CI Story Two');
+    const editPath = '/v1/admin/catalog/cards/'+firstCard;
+    await request('GET',editPath+'/editor',401);
+    await request('GET',editPath+'/editor',403,pt);
+    await request('GET','/v1/admin/reports/catalog-history',403,pt);
+    await catalogDb.query("INSERT INTO user_games(user_id,igdb_id,status,rating,completed_on) VALUES($1,$2,'completed',9,'PC')",[secondId,firstCard]);
+    await catalogDb.query("INSERT INTO game_extra_platforms(game_id,platform_id,platform_name) VALUES($1,34,'Android')",[firstCard]);
+    const action = (await request('GET',editPath+'/editor',200,ct)).action;
+    const original = {...action.body,...Object.fromEntries(action.fields.map(f=>[f.name,f.value]))};
+    await request('PUT',editPath+'/edit',400,ct,{...original,platformIds:'2147483646'});
+    await request('PUT',editPath+'/edit',200,ct,{...original,name:'CI Story Edited',platformIds:'6\n9'});
+    assert.deepEqual((await catalogDb.query("SELECT name,platforms FROM custom_games WHERE id=$1",[firstCard])).rows[0].platforms.map(p=>p.id),[6,9]);
+    await request('PUT',editPath+'/edit',409,ct,original);
+    const history = await request('GET','/v1/admin/reports/catalog-history',200,ct);
+    const undo = history.sections.flatMap(s=>s.rows).flatMap(r=>r.actions||[]).find(a=>a.path===editPath+'/undo');
+    assert.ok(undo);
+    await request('POST',undo.path,200,ct,undo.body);
+    await request('POST',undo.path,409,ct,undo.body);
+    const restored=(await catalogDb.query("SELECT name,platforms FROM custom_games WHERE id=$1",[firstCard])).rows[0];
+    assert.equal(restored.name,'CI Story One');
+    assert.deepEqual(restored.platforms.map(p=>p.id),[6]);
+    assert.deepEqual((await catalogDb.query("SELECT status,rating,completed_on FROM user_games WHERE user_id=$1 AND igdb_id=$2",[secondId,firstCard])).rows[0],{status:'completed',rating:9,completed_on:'PC'});
+    assert.equal((await catalogDb.query("SELECT 1 FROM game_extra_platforms WHERE game_id=$1 AND platform_id=34",[firstCard])).rowCount,1);
+    assert.equal((await catalogDb.query("SELECT 1 FROM catalog_card_changes WHERE game_id=$1",[firstCard])).rowCount,2);
+    const order={title:'CI World',games:['#'+secondCard,'#'+firstCard]};
+    await request('PUT','/v1/admin/story-orders',400,ct,{...order,games:['#'+firstCard,'#'+firstCard]});
+    await request('PUT','/v1/admin/story-orders',200,ct,order);
+    const series=await request('GET','/v1/catalog/games/'+firstCard+'/series',200,pt);
+    assert.equal(series.storySource,'creator');
+    assert.deepEqual(series.story,[secondCard,firstCard]);
+    await request('POST','/v1/admin/story-orders/reset',200,ct,{title:order.title});
+
+    // Dedicated preview cannot mutate even without the legacy preview parameter.
+    const source=await card('CI Duplicate'), target=await card('CI Duplicate');
+    await catalogDb.query("INSERT INTO user_games(user_id,igdb_id,status,rating,completed_on) VALUES($1,$2,'completed',8,'PC')",[secondId,source]);
+    await catalogDb.query("INSERT INTO user_playtime(user_id,igdb_id,seconds,sessions) VALUES($1,$2,7200,1)",[secondId,source]);
+    const merge='/v1/admin/user-games/'+source+'/merge';
+    await request('POST',merge+'-preview',403,pt,{intoId:target});
+    const preview=await request('POST',merge+'-preview',200,ct,{intoId:target});
+    assert.equal(preview.allowed,true);
+    assert.equal(preview.counts.user_games,1);
+    assert.equal(preview.counts.user_playtime,1);
+    assert.equal((await request('POST',merge,200,ct,{intoId:target,preview:true})).allowed,true);
+    assert.equal((await catalogDb.query("SELECT 1 FROM custom_games WHERE id=$1",[source])).rowCount,1);
+    assert.equal((await catalogDb.query("SELECT 1 FROM user_games WHERE igdb_id=$1",[target])).rowCount,0);
+    await catalogDb.query("INSERT INTO user_games(user_id,igdb_id,status) VALUES($1,$2,'backlog')",[secondId,target]);
+    assert.equal((await request('POST',merge+'-preview',200,ct,{intoId:target})).reason,'merge_user_data_conflict');
+    await request('POST',merge,409,ct,{intoId:target});
+    assert.equal((await catalogDb.query("SELECT 1 FROM user_games WHERE igdb_id IN ($1,$2)",[source,target])).rowCount,2);
+    await catalogDb.query("DELETE FROM user_games WHERE user_id=$1 AND igdb_id=$2",[secondId,target]);
+    await request('POST',merge,200,ct,{intoId:target});
+    assert.equal((await catalogDb.query("SELECT 1 FROM custom_games WHERE id=$1",[source])).rowCount,0);
+    assert.deepEqual((await catalogDb.query("SELECT status,rating,completed_on FROM user_games WHERE user_id=$1 AND igdb_id=$2",[secondId,target])).rows[0],{status:'completed',rating:8,completed_on:'PC'});
+    assert.equal(Number((await catalogDb.query("SELECT seconds FROM user_playtime WHERE user_id=$1 AND igdb_id=$2",[secondId,target])).rows[0].seconds),7200);
+  } finally { await catalogDb.end(); }
   assert.equal((await request('GET','/health',200)).ok,true);
 });
