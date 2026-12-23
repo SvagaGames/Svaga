@@ -146,14 +146,14 @@ async function storyReport() {
   const ownKeys = new Set(own.map((o) => o.title.toLowerCase()));
   const edit = (title, games) => ({
     label: 'Изменить', method: 'PUT', path: '/v1/admin/story-orders', body: { title },
-    fields: [{ name: 'games', label: 'Игры по порядку сюжета, по одной в строке («Название|год», если названия совпадают)', multiline: true, value: games.join('\n') }],
+    fields: [{ name: 'games', label: 'Игры по порядку: #ID карточки (все строки) или прежний формат Название|год', multiline: true, value: games.join('\n') }],
   });
   return {
     id: 'story', title: 'Хронология внутри игровых миров', at: new Date(),
     summary: [{ label: 'Готовых порядков', value: String(seed.length) }, { label: 'Своих и изменённых', value: String(own.length) }],
     sections: [{
       title: 'Свои порядки',
-      note: 'Порядок со списком игр заменяет готовый; пустой список выключает хронологию у серии. Название — как у серии в каталоге (например «Metal Gear»).',
+      note: 'Порядок со списком игр заменяет готовый; пустой список выключает хронологию у серии. Для независимого мира введите любое название и минимум два #ID карточек, по одному в строке. Для старого формата название должно совпадать с серией каталога.',
       columns: ['Серия', 'Игр', 'Изменено'],
       rows: own.map((o) => ({
         cells: [o.title, o.games.length ? String(o.games.length) : 'выключено', new Date(o.updated_at).toISOString().slice(0, 10)],
@@ -169,7 +169,7 @@ async function storyReport() {
     }],
     actions: [{
       label: 'Новый порядок', method: 'PUT', path: '/v1/admin/story-orders',
-      fields: [{ name: 'title', label: 'Серия' }, { name: 'games', label: 'Игры по порядку сюжета, по одной в строке', multiline: true }],
+      fields: [{ name: 'title', label: 'Серия' }, { name: 'games', label: 'Игры по порядку: #ID карточки (все строки) или названия', multiline: true }],
     }],
   };
 }
