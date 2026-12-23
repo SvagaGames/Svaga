@@ -39,3 +39,12 @@ export async function mergeReferenceBlock(client, id, into) {
     UNION ALL SELECT 1 FROM story_orders WHERE ('#' || $1::text)=ANY(games) LIMIT 1`, [id]);
   return r.rowCount ? 'merge_linked_card' : null;
 }
+
+const MERGE_REASONS={merge_imported_card:'Карточка связана с внешним импортом',merge_platform_missing:'У целевой карточки отсутствует часть платформ',merge_metadata_missing:'У целевой карточки отсутствуют сведения',merge_user_data_conflict:'Есть конфликт записей игроков на двух карточках',merge_linked_card:'Есть дополнительные связи, которые нельзя безопасно перенести'};
+const COUNTS={user_games:'Библиотеки',user_playtime:'Время игры',playtime_log:'Журнал времени',user_list_items:'Списки',user_collection:'Коллекции',game_comments:'Комментарии',ru_translations:'Переводы',release_follows:'Напоминания'};
+export async function mergePreview(db,id,into,source,target,block) {
+  const counts={};
+  for(const [table,key] of MOVABLE) counts[table]=Number((await db.query(`SELECT count(*) AS n FROM ${table} WHERE ${key}=$1`,[id])).rows[0].n);
+  return {allowed:!block,reason:block||null,counts,message:`Источник: ${source.name} #${id}\nЦель: ${target.name} #${into}\n`+
+    Object.entries(counts).map(([key,n])=>COUNTS[key]+': '+n).join('\n')+'\n\n'+(block?(MERGE_REASONS[block]||block):'При подтверждении записи будут перенесены, исходная карточка удалена. Перед записью сервер повторно проверит ограничения.')};
+}

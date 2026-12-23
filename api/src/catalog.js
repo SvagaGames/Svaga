@@ -2,7 +2,7 @@ import { parseQualityFields } from './catalog-quality.js';
 import { cardEditorAction, parseCardEdit } from './catalog-card-editor.js';
 import { snapshotCard, sameCard, changedCardFields, recordCardChange, validateUndo, resolveEditedPlatforms } from './catalog-card-history.js';
 import { readCatalogSearchPage } from './catalog-search.js';
-import { mergeCardBlock, mergeReferenceBlock, MOVABLE, LOCK_TABLES } from './catalog-merge-guard.js';
+import { mergeCardBlock, mergeReferenceBlock, mergePreview, MOVABLE, LOCK_TABLES } from './catalog-merge-guard.js';
 // Game catalog: IGDB proxy with DB cache, custom (user-added) games, platforms, translations.
 import { readFileSync } from 'node:fs';
 import {
@@ -1541,12 +1541,15 @@ app.post('/v1/admin/user-games/:id/merge', { preHandler: requireCreator }, async
   // Check IGDB before entering the transaction. Never accept an arbitrary target ID.
   const target = into < CUSTOM_ID_BASE ? (await gamesByIds([into]))[0] : null;
   if (into < CUSTOM_ID_BASE && !target) throw httpError(404, 'not_found');
+  const preview = req.body?.preview === true;
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-    await client.query("SET LOCAL lock_timeout = '3s'");
-    // Prevent a concurrent write between the checks and the ID migration.
-    await client.query('LOCK TABLE ' + LOCK_TABLES.join(', ') + ' IN SHARE ROW EXCLUSIVE MODE');
+    await client.query(preview ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
+    if (!preview) {
+      await client.query("SET LOCAL lock_timeout = '3s'");
+      // Prevent a concurrent write between the checks and the ID migration.
+      await client.query('LOCK TABLE ' + LOCK_TABLES.join(', ') + ' IN SHARE ROW EXCLUSIVE MODE');
+    }
     const sourceRow = (await client.query('SELECT * FROM custom_games WHERE id = $1', [id])).rows[0];
     if (!sourceRow) throw httpError(404, 'not_found');
     const targetRow = into >= CUSTOM_ID_BASE ? (await client.query('SELECT * FROM custom_games WHERE id = $1', [into])).rows[0] : null;
@@ -1554,6 +1557,11 @@ app.post('/v1/admin/user-games/:id/merge', { preHandler: requireCreator }, async
     if (!targetGame || (await client.query('SELECT 1 FROM hidden_games WHERE game_id=$1', [into])).rowCount) throw httpError(404, 'not_found');
     const block = mergeCardBlock(mapCustom(sourceRow), targetGame, !!(sourceRow.source || sourceRow.ext_id))
       || await mergeReferenceBlock(client, id, into);
+    if (preview) {
+      const result = await mergePreview(client,id,into,mapCustom(sourceRow),targetGame,block);
+      await client.query('COMMIT');
+      return result;
+    }
     if (block) throw httpError(409, block);
     // No DELETE of player records: a uniqueness conflict rolls back every update.
     for (const [table, key] of MOVABLE) {
