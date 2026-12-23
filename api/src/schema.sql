@@ -1139,3 +1139,16 @@ CREATE TABLE IF NOT EXISTS max_links (
   lang       text NOT NULL DEFAULT 'ru',
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Creator catalog edit history; snapshots survive deletion of a catalog card.
+CREATE TABLE IF NOT EXISTS catalog_card_changes (
+  id bigserial PRIMARY KEY,
+  game_id integer NOT NULL,
+  actor uuid REFERENCES users(id) ON DELETE SET NULL,
+  kind text NOT NULL CHECK (kind IN ('edit','fill','undo')),
+  before_card jsonb NOT NULL,
+  after_card jsonb NOT NULL,
+  restores_id bigint,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS catalog_card_changes_game_idx ON catalog_card_changes(game_id,id DESC);

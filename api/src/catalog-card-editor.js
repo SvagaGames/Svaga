@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
-const KEYS = ['name', 'releaseDate', 'coverUrl', 'summary', 'genres', 'developers'];
-const LABELS = ['Название', 'Дата выхода (ГГГГ-ММ-ДД или пусто)', 'URL обложки (HTTPS)', 'Описание', 'Жанры (по одному в строке)', 'Разработчики (по одному в строке)'];
+const KEYS = ['name', 'releaseDate', 'coverUrl', 'summary', 'genres', 'developers', 'platformIds'];
+const LABELS = ['Название', 'Дата выхода (ГГГГ-ММ-ДД или пусто)', 'URL обложки (HTTPS)', 'Описание', 'Жанры (по одному в строке)', 'Разработчики (по одному в строке)', 'Платформы выхода (ID по одному в строке)'];
 
 function fieldsOf(game) {
   return {
@@ -11,6 +11,7 @@ function fieldsOf(game) {
     summary: game.summary ?? '',
     genres: (game.genres ?? []).join('\n'),
     developers: (game.developers ?? []).join('\n'),
+    platformIds: (game.platformIds ?? []).join('\n'),
   };
 }
 
@@ -23,7 +24,7 @@ export function cardEditorAction(game) {
   return {
     label: 'Редактировать карточку', method: 'PUT', path: '/v1/admin/catalog/cards/' + game.id + '/edit',
     body: { revision: cardRevision(game) },
-    confirm: 'Пустая дата, обложка, описание или список удалит соответствующее значение. Платформы, ID и данные игроков не меняются.',
+    confirm: 'Пустая дата, обложка, описание или список удалит соответствующее значение. Платформы редактируются отдельно от личных прохождений; дополнительные платформы сообщества не удаляются. ID и данные игроков не меняются.',
     fields: KEYS.map((name, i) => ({ name, label: LABELS[i], value: values[name], multiline: i >= 3 })),
   };
 }
@@ -32,7 +33,7 @@ export function parseCardEdit(body, current) {
   const fail = (code) => { throw new Error(code); };
   if (body?.revision !== cardRevision(current)) fail('catalog_card_changed');
   const old = fieldsOf(current);
-  const values = { name: current.name, releaseDate: current.releaseDate, coverUrl: current.cover, summary: current.summary, genres: current.genres ?? [], developers: current.developers ?? [] };
+  const values = { name: current.name, releaseDate: current.releaseDate, coverUrl: current.cover, summary: current.summary, genres: current.genres ?? [], developers: current.developers ?? [], platformIds: current.platformIds ?? [] };
   for (const key of KEYS) {
     if (typeof body[key] !== 'string') fail('invalid_catalog_field');
     // Keep unchanged values exactly, including older non-HTTPS URLs or longer imported lists.
@@ -59,6 +60,12 @@ export function parseCardEdit(body, current) {
       case 'summary':
         if (value.length > 4000) fail('invalid_catalog_field');
         values.summary = value || null; break;
+      case 'platformIds': {
+        const parts = value.split(/[\s,;]+/).filter(Boolean);
+        if (!parts.length || parts.length > 12 || parts.some(x => !/^[1-9]\d*$/.test(x) || Number(x) > 2147483647 || Number(x) === 55)) fail('invalid_platform');
+        values.platformIds = [...new Set(parts.map(Number))];
+        break;
+      }
       case 'genres':
       case 'developers': {
         const items = [...new Set(value.split(/\r?\n/).map(s => s.trim()).filter(Boolean))];

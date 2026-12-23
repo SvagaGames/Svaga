@@ -1,5 +1,6 @@
 import { parseQualityFields } from './catalog-quality.js';
 import { cardEditorAction, parseCardEdit } from './catalog-card-editor.js';
+import { snapshotCard, sameCard, changedCardFields, recordCardChange, validateUndo, resolveEditedPlatforms } from './catalog-card-history.js';
 import { readCatalogSearchPage } from './catalog-search.js';
 import { mergeCardBlock, mergeReferenceBlock, MOVABLE, LOCK_TABLES } from './catalog-merge-guard.js';
 // Game catalog: IGDB proxy with DB cache, custom (user-added) games, platforms, translations.
@@ -1316,7 +1317,12 @@ app.put('/v1/admin/catalog/cards/:id', { preHandler: requireCreator }, async (re
   let v;
   try { v = parseQualityFields(req.body); }
   catch (e) { throw httpError(400, e.message); }
-  const r = await pool.query(
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const old = (await client.query('SELECT * FROM custom_games WHERE id=$1 FOR UPDATE', [id])).rows[0];
+    if (!old) throw httpError(404, 'not_found');
+    const r = await client.query(
     `UPDATE custom_games SET
        release_date = COALESCE(release_date, $2::date),
        cover_url = COALESCE(NULLIF(cover_url, ''), $3::text, cover_url),
@@ -1329,12 +1335,12 @@ app.put('/v1/admin/catalog/cards/:id', { preHandler: requireCreator }, async (re
        (COALESCE(cardinality(developers), 0) = 0 AND $5::text[] IS NOT NULL)
      ) RETURNING *`,
     [id, v.year, v.coverUrl, v.summary, v.developers]);
-  if (!r.rowCount) {
-    const exists = await pool.query('SELECT 1 FROM custom_games WHERE id = $1', [id]);
-    if (!exists.rowCount) throw httpError(404, 'not_found');
-    throw httpError(409, 'catalog_fields_already_filled');
-  }
-  return publicGame(mapCustom(r.rows[0]));
+    if (!r.rowCount) throw httpError(409, 'catalog_fields_already_filled');
+    await recordCardChange(client, {id, actor:req.userId, kind:'fill', before:snapshotCard(old), after:snapshotCard(r.rows[0])});
+    await client.query('COMMIT');
+    return publicGame(mapCustom(r.rows[0]));
+  } catch (e) { await client.query('ROLLBACK'); throw e; }
+  finally { client.release(); }
 });
 
 // Full editor for local cards only: the form is versioned to avoid stale writes.
@@ -1354,18 +1360,72 @@ app.put('/v1/admin/catalog/cards/:id/edit', { preHandler: requireCreator }, asyn
     await client.query('BEGIN');
     const old = await client.query('SELECT * FROM custom_games WHERE id = $1 FOR UPDATE', [id]);
     if (!old.rowCount) throw httpError(404, 'not_found');
-    let v;
-    try { v = parseCardEdit(req.body, mapCustom(old.rows[0])); }
-    catch (e) { throw httpError(e.message === 'catalog_card_changed' ? 409 : 400, e.message); }
-    const r = await client.query(
-      `UPDATE custom_games SET name = $2, name_norm = $3, release_date = $4::date, cover_url = $5,
-         summary = $6, genres = $7::text[], developers = $8::text[] WHERE id = $1 RETURNING *`,
-      [id, v.name, norm(v.name), v.releaseDate, v.coverUrl, v.summary, v.genres, v.developers]);
+    const row = old.rows[0], current = mapCustom(row);
+    let v, platforms = row.platforms;
+    try {
+      v = parseCardEdit(req.body, current);
+      if (!sameCard(v.platformIds,current.platformIds)) {
+        const known = (await client.query('SELECT id,name FROM platform_info WHERE id=ANY($1::int[])', [v.platformIds])).rows;
+        platforms = resolveEditedPlatforms(v.platformIds, current.platformIds.map((id,i)=>({id,name:current.platforms[i]})), known);
+      }
+    } catch (e) {
+      if (e.message === 'catalog_card_changed') throw httpError(409, e.message);
+      if (['invalid_platform','invalid_name','invalid_year','invalid_cover','invalid_catalog_field'].includes(e.message)) throw httpError(400, e.message);
+      throw e;
+    }
+    const next = { name:v.name, name_norm:v.name===row.name ? row.name_norm : norm(v.name),
+      release_date:v.releaseDate, cover_url:v.coverUrl, summary:v.summary, genres:v.genres, developers:v.developers, platforms };
+    const r = await writeCatalogSnapshot(client,id,next);
+    await recordCardChange(client,{id,actor:req.userId,kind:'edit',before:snapshotCard(row),after:snapshotCard(r)});
     await client.query('COMMIT');
-    return publicGame(mapCustom(r.rows[0]));
+    return publicGame(mapCustom(r));
   } catch (e) { await client.query('ROLLBACK'); throw e; }
   finally { client.release(); }
 });
+
+async function writeCatalogSnapshot(client,id,v) {
+  const r = await client.query(
+    `UPDATE custom_games SET name=$2, name_norm=$3, release_date=$4::date, cover_url=$5,
+      summary=$6, genres=$7::text[], developers=$8::text[], platforms=$9::jsonb WHERE id=$1 RETURNING *`,
+    [id,v.name,v.name_norm,v.release_date,v.cover_url,v.summary,v.genres,v.developers,JSON.stringify(v.platforms)]);
+  return r.rows[0];
+}
+
+app.post('/v1/admin/catalog/cards/:id/undo', { preHandler:requireCreator }, async req=>{
+  const id=gameIdOf(req), changeId=String(req.body?.changeId ?? '');
+  if (id<CUSTOM_ID_BASE || id>2147483647 || !/^[1-9]\d{0,18}$/.test(changeId)) throw httpError(400,'invalid_game');
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const row=(await client.query('SELECT * FROM custom_games WHERE id=$1 FOR UPDATE',[id])).rows[0];
+    if (!row) throw httpError(404,'not_found');
+    const last=(await client.query('SELECT * FROM catalog_card_changes WHERE game_id=$1 ORDER BY id DESC LIMIT 1',[id])).rows[0];
+    const before=snapshotCard(row);
+    let restored;
+    try { restored=validateUndo(before,last,changeId); }
+    catch (e) { throw httpError(409,e.message); }
+    const next=await writeCatalogSnapshot(client,id,restored);
+    await recordCardChange(client,{id,actor:req.userId,kind:'undo',before,after:snapshotCard(next),restores:last.id});
+    await client.query('COMMIT');
+    return publicGame(mapCustom(next));
+  } catch(e) { await client.query('ROLLBACK'); throw e; }
+  finally { client.release(); }
+});
+
+export async function catalogHistoryRows() {
+  const r=await pool.query(`SELECT h.*, u.display_name, to_jsonb(c) AS current_card,
+    NOT EXISTS (SELECT 1 FROM catalog_card_changes newer WHERE newer.game_id=h.game_id AND newer.id>h.id) AS latest
+    FROM catalog_card_changes h LEFT JOIN users u ON h.actor=u.id
+    LEFT JOIN custom_games c ON h.game_id=c.id ORDER BY h.id DESC LIMIT 100`);
+  return r.rows.map(h=>{
+    const fields=changedCardFields(h.before_card,h.after_card).join(', ');
+    const canUndo=h.latest && h.current_card && sameCard(snapshotCard(h.current_card),h.after_card);
+    return {cells:[h.after_card.name+' #'+h.game_id, ({edit:'Редактирование',fill:'Дополнение',undo:'Откат'})[h.kind]+' · '+(fields||'—'),
+      new Date(h.created_at).toISOString().slice(0,16).replace('T',' ')+' UTC',h.display_name||'—'],
+      actions:canUndo?[{label:'Отменить изменение', method:'POST',path:'/v1/admin/catalog/cards/'+h.game_id+'/undo',
+        body:{changeId:String(h.id)},confirm:'Восстановить предыдущую версию карточки? Изменения: '+fields+'. Операция будет записана в журнал.'}]:[]};
+  });
+}
 
 export async function recentCatalogEditors() {
   const r = await pool.query(`SELECT c.* FROM custom_games c
@@ -1388,10 +1448,10 @@ export async function searchCatalogEditors(query) {
 /** For the Creator: how complete the cards of a platform are. */
 export async function platformQuality(platformId) {
   const rows = (await pool.query(
-    `SELECT cg.id, cg.name, cg.release_date, cg.cover_url, cg.summary, cg.developers, cg.genres FROM custom_games cg
+    `SELECT cg.id, cg.name, cg.release_date, cg.cover_url, cg.summary, cg.developers, cg.genres, cg.platforms FROM custom_games cg
       WHERE cg.platforms @> $1::jsonb OR cg.id IN (SELECT game_id FROM game_extra_platforms WHERE platform_id = $2)
      UNION ALL
-     SELECT gm.game_id, gm.name, make_date(gm.release_year, 1, 1), 'igdb', 'igdb', '{igdb}'::text[], '{igdb}'::text[]
+     SELECT gm.game_id, gm.name, make_date(gm.release_year, 1, 1), 'igdb', 'igdb', '{igdb}'::text[], '{igdb}'::text[], '[]'::jsonb
        FROM game_meta gm
       WHERE gm.game_id < $3 AND ($2 = ANY(gm.platform_ids) OR gm.game_id IN (SELECT game_id FROM game_extra_platforms WHERE platform_id = $2))`,
     [JSON.stringify([{ id: platformId }]), platformId, CUSTOM_ID_BASE])).rows;

@@ -10,7 +10,7 @@ import os from 'node:os';
 import { statfs, readFile } from 'node:fs/promises';
 import { app, pool, httpError, requireCreator, env, reqStats } from './core.js';
 import { bingoBalance, bingoSwap } from './flair.js';
-import { platformQuality, storyOrders, setStoryOrder, resetStoryOrder, applyMobileSeed, recentCatalogEditors, searchCatalogEditors } from './catalog.js';
+import { platformQuality, storyOrders, setStoryOrder, resetStoryOrder, applyMobileSeed, recentCatalogEditors, searchCatalogEditors, catalogHistoryRows } from './catalog.js';
 import { tellCreators } from './telegram.js';
 import { qualityRows } from './catalog-quality.js';
 
@@ -187,13 +187,22 @@ async function catalogSearchReport(query) {
   };
 }
 
-const REPORTS = { server: serverReport, bingo: bingoReport, catalog: catalogReport, story: storyReport, 'catalog-search': catalogSearchReport };
+async function catalogHistoryReport() {
+  const rows=await catalogHistoryRows();
+  return {id:'catalog-history',title:'История изменений карточек',at:new Date(),
+    summary:[{label:'Последние изменения',value:String(rows.length)}],
+    sections:[{title:'Журнал',note:'Показаны последние 100 операций. Отмена доступна только для последнего изменения конкретной карточки, если после него данные не менялись.',
+      columns:['Карточка','Изменения','Дата','Создатель'],rows}]};
+}
+
+const REPORTS = { server: serverReport, bingo: bingoReport, catalog: catalogReport, story: storyReport, 'catalog-search': catalogSearchReport, 'catalog-history': catalogHistoryReport };
 const TITLES = [
   { id: 'server', title: 'Сервер', icon: '🖥️' },
   { id: 'bingo', title: 'Баланс ретро-бинго', icon: '🎯' },
   { id: 'catalog', title: 'Карточки J2ME, Symbian и Android', icon: '📱' },
   { id: 'story', title: 'Хронология внутри игровых миров', icon: '🧭' },
   { id: 'catalog-search', title: 'Поиск локальных карточек', icon: '🔎' },
+  { id: 'catalog-history', title: 'История изменений карточек', icon: '📝' },
 ];
 
 app.get('/v1/admin/reports', { preHandler: requireCreator }, async () => ({ items: TITLES }));
