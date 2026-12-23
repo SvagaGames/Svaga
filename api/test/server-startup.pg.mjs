@@ -149,7 +149,40 @@ test('full API startup, library synchronization, avatar cleanup, Creator catalog
   await request('PUT',planRoute,400,first.accessToken,{plannedOn:['PS3']});
   await request('PUT',planPath,200,first.accessToken,{status:'completed',completedOn:['PC'],rating:8,note:'one note'});
   await request('PUT',planRoute,400,first.accessToken,{plannedOn:['PS3\nPC']});
+  // Simulate an existing rating from before the pass, plus known time-to-beat.
+  const planDb=new pg.Pool({connectionString:dbUrl,connectionTimeoutMillis:5000});
+  try {
+    await planDb.query("UPDATE user_games SET rated_at='2000-01-01' WHERE user_id=$1 AND igdb_id=$2",[firstId,planId]);
+    await planDb.query("INSERT INTO game_ttb(game_id,hastily) VALUES($1,7200)",[planId]);
+  } finally { await planDb.end(); }
   const planned=await request('PUT',planRoute,200,first.accessToken,{plannedOn:['PS3','PC','PS3']});
+  const plannedStats=await request('GET','/v1/me/stats',200,first.accessToken);
+  assert.equal(plannedStats.total.completed,1);
+  assert.equal(plannedStats.total.library,1);
+  assert.equal(plannedStats.window.rated,0);
+  const plannedAch=await request('GET','/v1/me/achievements',200,first.accessToken);
+  assert.equal(plannedAch.stats.completed,1);
+  assert.equal(plannedAch.stats.multiCompleted,0);
+  const pass=await request('GET','/v1/season?fresh=1',200,first.accessToken);
+  if(pass.started){
+    assert.equal(pass.sources.find(s=>s.kind==='completed').count,1);
+    assert.equal(pass.sources.find(s=>s.kind==='rated').count,0);
+    // Previously unlocked rewards must remain unlocked even after recalculating XP.
+    const rewardDb=new pg.Pool({connectionString:dbUrl,connectionTimeoutMillis:5000});
+    try {
+      await rewardDb.query("UPDATE season_progress SET level=15 WHERE user_id=$1 AND season=$2",[firstId,pass.season]);
+      await rewardDb.query("INSERT INTO season_progress(user_id,season,xp,level) VALUES($1,'2000-winter',7500,30)",[firstId]);
+      const retained=await request('GET','/v1/season?fresh=1',200,first.accessToken);
+      assert.equal(retained.earnedLevel,15);
+      assert.ok(retained.rewards.filter(r=>r.level<=15).every(r=>r.unlocked));
+      assert.equal((await rewardDb.query("SELECT xp FROM season_progress WHERE user_id=$1 AND season='2000-winter'",[firstId])).rows[0].xp,7500);
+    } finally {await rewardDb.end();}
+  }
+  assert.deepEqual(await request('GET','/v1/me/backlog-forecast',200,first.accessToken),{games:1,known:1,hours:2,exactHours:2});
+  const diaryBefore=await request('GET','/v1/me/diary',200,first.accessToken);
+  assert.equal(diaryBefore.total,1);
+  assert.deepEqual(diaryBefore.entries[0].platforms,['PC']);
+  assert.deepEqual(diaryBefore.byPlatform.map(p=>p.name),['PC']);
   assert.deepEqual(planned.plannedOn,['PS3','PC']);
   assert.deepEqual(planned.completedOnList,['PC']);
   for(const status of ['completed','backlog']){
@@ -167,7 +200,27 @@ test('full API startup, library synchronization, avatar cleanup, Creator catalog
   assert.equal(finished.note,'one note');
   const after=(await request('GET','/v1/library',200,first.accessToken)).items.find(x=>x.gameId===planId);
   assert.equal(after.completedAt,before.completedAt);
+  const statsAfter=await request('GET','/v1/me/stats',200,first.accessToken);
+  assert.equal(statsAfter.total.completed,1);
+  assert.equal(statsAfter.total.library,1);
+  const achAfter=await request('GET','/v1/me/achievements',200,first.accessToken);
+  assert.equal(achAfter.stats.completed,1);
+  assert.equal(achAfter.stats.multiCompleted,1);
+  const year=await request('GET','/v1/me/year',200,first.accessToken);
+  assert.equal(year.completed,1);
+  assert.equal(year.games.filter(i=>i===planId).length,1);
+  assert.deepEqual(year.platforms.map(p=>p.name).sort(),['PC','PS3']);
+  const diaryAfter=await request('GET','/v1/me/diary',200,first.accessToken);
+  assert.equal(diaryAfter.total,1);
+  assert.deepEqual(diaryAfter.entries[0].platforms,['PC','PS3']);
+  assert.deepEqual(diaryAfter.byPlatform.map(p=>p.name).sort(),['PC','PS3']);
+  const passAfter=await request('GET','/v1/season?fresh=1',200,first.accessToken);
+  if(passAfter.started){
+    assert.equal(passAfter.sources.find(s=>s.kind==='completed').count,1);
+    assert.equal(passAfter.sources.find(s=>s.kind==='rated').count,1);
+  }
   await request('PUT',planRoute,200,first.accessToken,{plannedOn:[]});
+  assert.equal((await request('GET','/v1/me/backlog-forecast',200,first.accessToken)).games,0);
   assert.equal((await request('GET','/v1/library?status=backlog',200,first.accessToken)).items.some(x=>x.gameId===planId),false);
   await request('PUT',planRoute,200,first.accessToken,{plannedOn:['PC']});
   const reset=await request('PUT',planPath,200,first.accessToken,{status:'backlog'});

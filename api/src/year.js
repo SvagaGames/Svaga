@@ -31,7 +31,7 @@ export async function yearOf(userId, year) {
   const plat = new Map();
   const decades = new Map();
   for (const g of games) {
-    for (const p of String(g.completed_on ?? '').split('\n').map((x) => x.trim()).filter(Boolean)) plat.set(p, (plat.get(p) ?? 0) + 1);
+    for (const p of new Set(String(g.completed_on ?? '').split('\n').map((x) => x.trim()).filter(Boolean))) plat.set(p, (plat.get(p) ?? 0) + 1);
     if (g.release_year) { const d = Math.floor(g.release_year / 10) * 10; decades.set(d, (decades.get(d) ?? 0) + 1); }
   }
   const short = (g) => ({ id: g.id, name: g.name ?? null, rating: g.rating ?? null });
@@ -121,11 +121,11 @@ export async function diaryOf(userId, year, own = true) {
     const gs = (i?.genres ?? []).map((x) => x?.name).filter(Boolean);
     for (const n of gs) add(genres, n, n, g.rating);
     for (const c of i?.collections ?? []) if (c?.id && c?.name) add(series, c.id, c.name, g.rating, g.id);
-    const plat = String(g.completed_on ?? '').split('\n').map((x) => x.trim()).find(Boolean) ?? null;
-    if (plat) add(platforms, plat, plat, g.rating);
+    const completedPlatforms = [...new Set(String(g.completed_on ?? '').split('\n').map((x) => x.trim()).filter(Boolean))];
+    for (const p of completedPlatforms) add(platforms, p, p, g.rating);
     return {
       id: g.id, name: g.name ?? null, rating: g.rating ?? null, note: own && g.note ? String(g.note).slice(0, 400) : null,
-      completedAt: g.completed_at, platform: plat, releaseYear: g.release_year ?? null, seconds: Number(g.secs),
+      completedAt: g.completed_at, platform: completedPlatforms.join(', ') || null, platforms: completedPlatforms, releaseYear: g.release_year ?? null, seconds: Number(g.secs),
       cover: i?.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_cover_small/${i.cover.image_id}.jpg` : null,
       genres: gs.slice(0, 3),
     };

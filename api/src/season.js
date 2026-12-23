@@ -59,7 +59,7 @@ const SOURCES = [
   { kind: 'quiz', xp: 40, cap: 100, sql: `SELECT count(*)::int AS n FROM quiz_results WHERE user_id = $1 AND solved AND day >= $2::date AND day < $3::date` },
   { kind: 'days', xp: 10, cap: 100, sql: `SELECT count(*)::int AS n FROM activity_days WHERE user_id = $1 AND day >= $2::date AND day < $3::date` },
   { kind: 'achievements', xp: 50, cap: 60, sql: `SELECT count(*)::int AS n FROM achievement_events WHERE user_id = $1 AND created_at >= $2 AND created_at < $3` },
-  { kind: 'rated', xp: 15, cap: 60, sql: `SELECT count(*)::int AS n FROM user_games WHERE user_id = $1 AND rating IS NOT NULL AND updated_at >= $2 AND updated_at < $3` },
+  { kind: 'rated', xp: 15, cap: 60, sql: `SELECT count(*)::int AS n FROM user_games WHERE user_id = $1 AND rating IS NOT NULL AND rated_at >= $2 AND rated_at < $3` },
   { kind: 'comments', xp: 20, cap: 30, sql: `SELECT count(*)::int AS n FROM game_comments WHERE user_id = $1 AND created_at >= $2 AND created_at < $3` },
   { kind: 'bingo', xp: 30, cap: 25, sql: `SELECT coalesce(max(cells), 0)::int AS n FROM bingo_progress WHERE user_id = $1 AND season = $4` },
 ];
@@ -70,8 +70,8 @@ const PER_DAY_SQL = {
     WHERE user_id = $1 AND status = 'completed' AND completed_at >= $2 AND completed_at < $3
     GROUP BY (completed_at AT TIME ZONE 'Europe/Moscow')::date) x`,
   rated: (k) => `SELECT coalesce(sum(least(c, ${k})), 0)::int AS n FROM (SELECT count(*) AS c FROM user_games
-    WHERE user_id = $1 AND rating IS NOT NULL AND updated_at >= $2 AND updated_at < $3
-    GROUP BY (updated_at AT TIME ZONE 'Europe/Moscow')::date) x`,
+    WHERE user_id = $1 AND rating IS NOT NULL AND rated_at >= $2 AND rated_at < $3
+    GROUP BY (rated_at AT TIME ZONE 'Europe/Moscow')::date) x`,
   achievements: (k) => `SELECT coalesce(sum(least(c, ${k})), 0)::int AS n FROM (SELECT count(*) AS c FROM achievement_events
     WHERE user_id = $1 AND created_at >= $2 AND created_at < $3
     GROUP BY (created_at AT TIME ZONE 'Europe/Moscow')::date) x`,
@@ -186,10 +186,12 @@ export async function seasonPassOf(userId, { fresh = false } = {}) {
     if (gotNew > 0) await notify(userId, 'season_bonus', { sp: gotNew * BONUS_SP, count: bonuses }).catch(() => {});
   }
   const prev = (await pool.query('SELECT level FROM season_progress WHERE user_id = $1 AND season = $2', [userId, season.key])).rows[0];
-  await pool.query(
+  const saved = await pool.query(
     `INSERT INTO season_progress (user_id, season, xp, level, updated_at) VALUES ($1, $2, $3, $4, now())
-     ON CONFLICT (user_id, season) DO UPDATE SET xp = EXCLUDED.xp, level = GREATEST(season_progress.level, EXCLUDED.level), updated_at = now()`,
+     ON CONFLICT (user_id, season) DO UPDATE SET xp = EXCLUDED.xp, level = GREATEST(season_progress.level, EXCLUDED.level), updated_at = now() RETURNING level`,
     [userId, season.key, xp, level]);
+  // Recalculated XP may fall after correcting a rating timestamp; rewards already earned remain unlocked.
+  const earnedLevel = saved.rows[0].level;
   if (prev && level > prev.level) {
     const reward = REWARDS.filter((r) => r.level > prev.level && r.level <= level).pop() ?? null;
     await notify(userId, 'season_level', { level, reward: reward ? `${reward.kind}:${reward.code}` : null }).catch(() => {});
@@ -198,10 +200,10 @@ export async function seasonPassOf(userId, { fresh = false } = {}) {
   const week = weekOf(now);
   const v = {
     started: true, number: season.number, season: season.key, startsAt: season.start, endsAt: season.end,
-    xp, level, levelXp: rules.levelXp, maxLevel: MAX_LEVEL,
+    xp, level, earnedLevel, levelXp: rules.levelXp, maxLevel: MAX_LEVEL,
     sources, quests: current, weekEndsAt: week.end, perDay: rules.perDay,
     bonus: { every: BONUS_EVERY, sp: BONUS_SP, got: bonuses, toNext: level >= MAX_LEVEL ? BONUS_EVERY - (over % BONUS_EVERY) : null },
-    rewards: REWARDS.map((r) => ({ ...r, unlocked: level >= r.level })), next: nextPassSeason(season),
+    rewards: REWARDS.map((r) => ({ ...r, unlocked: earnedLevel >= r.level })), next: nextPassSeason(season),
   };
   cache.set(userId, { key: season.key, v, exp: Date.now() + 60 * 1000 });
   return v;

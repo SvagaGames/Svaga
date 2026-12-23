@@ -44,7 +44,7 @@ app.get('/v1/games/:id/ttb', { preHandler: authOptional }, async (req) => {
 /** The backlog in hours: "main story" time of every game in Backlog and Playing that IGDB knows. */
 app.get('/v1/me/backlog-forecast', { preHandler: authenticate }, async (req) => {
   const ids = (await pool.query(
-    "SELECT igdb_id FROM user_games WHERE user_id = $1 AND status IN ('backlog', 'playing')", [req.userId])).rows.map((x) => x.igdb_id);
+    "SELECT igdb_id FROM user_games WHERE user_id = $1 AND (status IN ('backlog', 'playing') OR (status = 'completed' AND planned_on IS NOT NULL))", [req.userId])).rows.map((x) => x.igdb_id);
   const known = new Set((await pool.query(
     "SELECT game_id FROM game_ttb WHERE game_id = ANY($1) AND fetched_at > now() - interval '30 days'", [ids])).rows.map((x) => x.game_id));
   const missing = ids.filter((id) => !known.has(id)).slice(0, 400);
