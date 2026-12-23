@@ -10,7 +10,7 @@ import os from 'node:os';
 import { statfs, readFile } from 'node:fs/promises';
 import { app, pool, httpError, requireCreator, env, reqStats } from './core.js';
 import { bingoBalance, bingoSwap } from './flair.js';
-import { platformQuality, storyOrders, setStoryOrder, resetStoryOrder, applyMobileSeed, recentCatalogEditors } from './catalog.js';
+import { platformQuality, storyOrders, setStoryOrder, resetStoryOrder, applyMobileSeed, recentCatalogEditors, searchCatalogEditors } from './catalog.js';
 import { tellCreators } from './telegram.js';
 import { qualityRows } from './catalog-quality.js';
 
@@ -175,19 +175,32 @@ async function storyReport() {
   };
 }
 
-const REPORTS = { server: serverReport, bingo: bingoReport, catalog: catalogReport, story: storyReport };
+async function catalogSearchReport(query) {
+  let page;
+  try { page = await searchCatalogEditors(query); }
+  catch (e) { if (['invalid_catalog_query', 'invalid_catalog_offset', 'invalid_game'].includes(e.message)) throw httpError(400, e.message); throw e; }
+  return {
+    id: 'catalog-search', title: 'Поиск локальных карточек', at: new Date(),
+    summary: [{ label: 'Показано', value: String(page.rows.length) }, { label: 'Страница', value: String(page.offset / 40 + 1) }],
+    sections: [{ title: 'Карточки', note: page.hasMore ? 'Есть ещё карточки на следующей странице.' : null,
+      columns: ['Игра', 'Платформы', 'ID'], rows: page.rows }],
+  };
+}
+
+const REPORTS = { server: serverReport, bingo: bingoReport, catalog: catalogReport, story: storyReport, 'catalog-search': catalogSearchReport };
 const TITLES = [
   { id: 'server', title: 'Сервер', icon: '🖥️' },
   { id: 'bingo', title: 'Баланс ретро-бинго', icon: '🎯' },
   { id: 'catalog', title: 'Карточки J2ME, Symbian и Android', icon: '📱' },
   { id: 'story', title: 'Хронология внутри игровых миров', icon: '🧭' },
+  { id: 'catalog-search', title: 'Поиск локальных карточек', icon: '🔎' },
 ];
 
 app.get('/v1/admin/reports', { preHandler: requireCreator }, async () => ({ items: TITLES }));
 app.get('/v1/admin/reports/:id', { preHandler: requireCreator }, async (req) => {
   const f = REPORTS[req.params.id];
-  if (!f) throw httpError(404, 'not_found');
-  return f();
+  if (!Object.hasOwn(REPORTS, req.params.id)) throw httpError(404, 'not_found');
+  return f(req.query);
 });
 
 app.post('/v1/admin/bingo/swap', { preHandler: requireCreator }, async (req) => {

@@ -1,5 +1,6 @@
 import { parseQualityFields } from './catalog-quality.js';
 import { cardEditorAction, parseCardEdit } from './catalog-card-editor.js';
+import { readCatalogSearchPage } from './catalog-search.js';
 import { mergeCardBlock, mergeReferenceBlock, MOVABLE, LOCK_TABLES } from './catalog-merge-guard.js';
 // Game catalog: IGDB proxy with DB cache, custom (user-added) games, platforms, translations.
 import { readFileSync } from 'node:fs';
@@ -1374,6 +1375,14 @@ export async function recentCatalogEditors() {
     const game = mapCustom(row);
     return { cells: [game.name, game.platforms.join(', '), '#' + game.id], actions: [cardEditorAction(game)] };
   });
+}
+
+export async function searchCatalogEditors(query) {
+  const page = await readCatalogSearchPage(pool, query);
+  return { ...page, rows: page.rows.map(row => {
+    const game = mapCustom(row);
+    return { cells: [game.name, game.platforms.join(', '), '#' + game.id], actions: [cardEditorAction(game)] };
+  }) };
 }
 
 /** For the Creator: how complete the cards of a platform are. */
