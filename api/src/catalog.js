@@ -562,6 +562,9 @@ const SERIES_SKIP = new Set([3, 5, 12, 13, 14]); // bundles, mods, forks, packs,
 app.get('/v1/catalog/games/:id/series', { preHandler: authOptional }, async (req) => {
   const id = gameIdOf(req);
   const empty = { name: null, kind: null, main: [], spinoffs: [], remakes: [], related: [], timeline: [] };
+  // Explicit Creator worlds also work for custom games and games without IGDB collections.
+  const manual = await explicitStoryFor(id);
+  if (manual) return manual;
   if (id >= CUSTOM_ID_BASE || !catalogConfigured()) return empty;
   const base = (await igdbFirst('games', [
     `fields name,collections.name,franchises.name,game_type,parent_game,version_parent; where id = ${id}; limit 1;`,
@@ -608,7 +611,7 @@ app.get('/v1/catalog/games/:id/series', { preHandler: authOptional }, async (req
   const order = await storyOrderFor([...cols.map((c) => c.name), ...frs.map((f) => f.name)]);
   const ids = order ? storyIds(order, [...out.main, ...out.spinoffs, ...out.remakes]) : [];
   const release = tl.map(([g]) => g.id).filter((x) => ids.includes(x));
-  out.story = ids.length >= 2 && ids.join() !== release.join() ? ids : [];
+  out.story = ids.length >= 2 && (order.source === 'creator' || ids.join() !== release.join()) ? ids : [];
   out.storySource = out.story.length ? order.source : null;
   return out;
 });
@@ -631,6 +634,8 @@ export async function storyOrderFor(names) {
   for (const k of keys) {
     const o = own.find((x) => x.key_norm === k);
     if (o) return o.games.length ? { title: o.title, games: o.games, source: 'creator' } : null;
+  }
+  for (const k of keys) {
     const seed = STORY_SEED.get(k);
     if (seed) return { ...seed, source: 'seed' };
   }
@@ -642,6 +647,12 @@ function storyIds(order, games) {
   const used = new Set();
   const ids = [];
   for (const line of order.games) {
+    const explicit = /^#([1-9]\d*)$/.exec(String(line));
+    if (explicit) {
+      const g = games.find((g) => g.id === Number(explicit[1]) && !used.has(g.id));
+      if (g) { used.add(g.id); ids.push(g.id); }
+      continue;
+    }
     const [name, y] = String(line).split('|');
     const n = norm(name);
     const year = y ? Number(y) : null;
@@ -650,6 +661,23 @@ function storyIds(order, games) {
     for (const g of hits) { used.add(g.id); ids.push(g.id); }
   }
   return ids;
+}
+
+// Existing text[] storage remains compatible; #ID entries are stable catalog references.
+async function explicitStoryFor(id) {
+  const rows = (await pool.query(
+    'SELECT title, games FROM story_orders WHERE $1 = ANY(games) ORDER BY updated_at DESC, key_norm LIMIT 1',
+    ['#' + id])).rows;
+  if (!rows.length) return null;
+  const row = rows[0];
+  const ids = [...new Set(row.games.filter((x) => /^#[1-9]\d*$/.test(x)).map((x) => Number(x.slice(1))))];
+  const cards = [];
+  for (let i = 0; i < ids.length; i += 50) cards.push(...await gamesByIds(ids.slice(i, i + 50)));
+  if (cards.length < 2 || !cards.some((g) => g.id === id)) return null;
+  const timeline = [...cards].sort((a,b) => String(a.releaseDate ?? '9999').localeCompare(String(b.releaseDate ?? '9999')))
+    .map((g) => ({ id: g.id, kind: 'main', year: g.releaseDate ? Number(String(g.releaseDate).slice(0,4)) : null }));
+  return { name: row.title, kind: 'creator', main: cards, spinoffs: [], remakes: [], related: [],
+    timeline, story: cards.map((g) => g.id), storySource: 'creator' };
 }
 
 export function storyOrders() {
@@ -663,6 +691,17 @@ export async function setStoryOrder(title, games, userId) {
   const t = String(title ?? '').trim().slice(0, 120);
   if (t.length < 2) throw httpError(400, 'invalid_name');
   const list = (Array.isArray(games) ? games : String(games ?? '').split('\n')).map((x) => String(x).trim()).filter(Boolean).slice(0, 80);
+  const explicit = list.some((x) => x.startsWith('#'));
+  if (explicit) {
+    if (list.length < 2 || list.some((x) => !/^#[1-9]\d*$/.test(x))) throw httpError(400, 'invalid_story_games');
+    const ids = list.map((x) => Number(x.slice(1)));
+    if (ids.some((x) => !Number.isSafeInteger(x) || x > 2147483647) || new Set(ids).size !== ids.length) throw httpError(400, 'invalid_story_games');
+    for (let i = 0; i < ids.length; i += 50) {
+      const chunk = ids.slice(i, i + 50);
+      const found = await gamesByIds(chunk);
+      if (found.length !== chunk.length) throw httpError(400, 'invalid_story_games');
+    }
+  }
   await pool.query(
     `INSERT INTO story_orders (key_norm, title, games, updated_by, updated_at) VALUES ($1, $2, $3, $4, now())
      ON CONFLICT (key_norm) DO UPDATE SET title = EXCLUDED.title, games = EXCLUDED.games, updated_by = EXCLUDED.updated_by, updated_at = now()`,
