@@ -144,6 +144,37 @@ test('full API startup, library synchronization, avatar cleanup, Creator catalog
   await request('GET','/v1/me/collection',200,first.accessToken);
   const status = await request('GET','/v1/me/account/security',200,first.accessToken);
   assert.equal(status.hasPassword,true);
+  // One card may be completed on PC and planned (including a replay) on other platforms.
+  const planId=8675310, planPath='/v1/library/'+planId, planRoute=planPath+'/platform-plan';
+  await request('PUT',planRoute,400,first.accessToken,{plannedOn:['PS3']});
+  await request('PUT',planPath,200,first.accessToken,{status:'completed',completedOn:['PC'],rating:8,note:'one note'});
+  await request('PUT',planRoute,400,first.accessToken,{plannedOn:['PS3\nPC']});
+  const planned=await request('PUT',planRoute,200,first.accessToken,{plannedOn:['PS3','PC','PS3']});
+  assert.deepEqual(planned.plannedOn,['PS3','PC']);
+  assert.deepEqual(planned.completedOnList,['PC']);
+  for(const status of ['completed','backlog']){
+    const rows=(await request('GET','/v1/library?status='+status,200,first.accessToken)).items;
+    assert.equal(rows.filter(x=>x.gameId===planId).length,1);
+    assert.equal(rows.find(x=>x.gameId===planId).status,'completed');
+  }
+  const before=(await request('GET','/v1/library',200,first.accessToken)).items.find(x=>x.gameId===planId);
+  // An old client editing the rating must leave both platform lists untouched.
+  await request('PUT',planPath,200,first.accessToken,{rating:9});
+  const finished=await request('PUT',planRoute,200,first.accessToken,{completedOn:['PC','PS3'],plannedOn:['PC']});
+  assert.deepEqual(finished.completedOnList,['PC','PS3']);
+  assert.deepEqual(finished.plannedOn,['PC']);
+  assert.equal(finished.rating,9);
+  assert.equal(finished.note,'one note');
+  const after=(await request('GET','/v1/library',200,first.accessToken)).items.find(x=>x.gameId===planId);
+  assert.equal(after.completedAt,before.completedAt);
+  await request('PUT',planRoute,200,first.accessToken,{plannedOn:[]});
+  assert.equal((await request('GET','/v1/library?status=backlog',200,first.accessToken)).items.some(x=>x.gameId===planId),false);
+  await request('PUT',planRoute,200,first.accessToken,{plannedOn:['PC']});
+  const reset=await request('PUT',planPath,200,first.accessToken,{status:'backlog'});
+  assert.deepEqual(reset.plannedOn,[]);
+  assert.deepEqual(reset.completedOnList,[]);
+  await request('DELETE',planPath,200,first.accessToken);
+
   // Parallel writes from separate devices must merge disjoint fields, including the first insert.
   const parallelGame = 8675309;
   await Promise.all([

@@ -483,6 +483,8 @@ CREATE INDEX IF NOT EXISTS life_party_member_user_idx ON life_party_member(user_
 
 -- the platform a game was completed on (one of the game's platforms, by name)
 ALTER TABLE user_games ADD COLUMN IF NOT EXISTS completed_on text;
+-- Independent planned replays; existing libraries retain their current status.
+ALTER TABLE user_games ADD COLUMN IF NOT EXISTS planned_on text;
 
 -- 1.0 (December): events (The Game Awards predictions), news comments and likes, the creator's queue of user games
 CREATE TABLE IF NOT EXISTS event_predictions (
