@@ -20,7 +20,7 @@ export function qualityRows(lists, limit = 15) {
     cells: [game.name, problems.join(', '), '#' + game.id],
     actions: game.custom ? [{
       label: 'Дополнить', method: 'PUT', path: '/v1/admin/catalog/cards/' + game.id, fields,
-    }] : [],
+    }, ...(game.editor ? [game.editor] : [])] : [],
   }));
 }
 

@@ -10,7 +10,7 @@ import os from 'node:os';
 import { statfs, readFile } from 'node:fs/promises';
 import { app, pool, httpError, requireCreator, env, reqStats } from './core.js';
 import { bingoBalance, bingoSwap } from './flair.js';
-import { platformQuality, storyOrders, setStoryOrder, resetStoryOrder, applyMobileSeed } from './catalog.js';
+import { platformQuality, storyOrders, setStoryOrder, resetStoryOrder, applyMobileSeed, recentCatalogEditors } from './catalog.js';
 import { tellCreators } from './telegram.js';
 import { qualityRows } from './catalog-quality.js';
 
@@ -131,10 +131,11 @@ async function catalogReport() {
     sections.push({ title: name, note: id === 34 ? 'Android: игры из IGDB, которые уже встречались игрокам Svaga Archive (у IGDB карточки полные).' : null, columns: ['Проверка', 'Игр'], rows });
     const examples = [
       ...qualityRows(q.lists),
-      ...q.lists.dupes.slice(0, 10).map((d) => ({ cells: [d.map((g) => g.name).join(' / '), 'дубль?', d.map((g) => `#${g.id}`).join(' ')], tone: 'red' })),
+      ...q.lists.dupes.slice(0, 10).map((d) => ({ cells: [d.map((g) => g.name).join(' / '), 'дубль?', d.map((g) => `#${g.id}`).join(' ')], tone: 'red', actions: d.filter(g => g.editor).slice(0, 8).map(g => ({ ...g.editor, label: `Редактировать #${g.id}` })) })),
     ];
-    if (examples.length) sections.push({ title: `${name}: что поправить`, note: '«Дополнить» заполняет только отсутствующие поля локальной карточки. IGDB и возможные дубли требуют отдельной проверки; автоматически ничего не объединяется.', columns: ['Игра', 'Проблема', 'id'], rows: examples });
+    if (examples.length) sections.push({ title: `${name}: что поправить`, note: '«Дополнить» заполняет только отсутствующие поля локальной карточки. «Редактировать карточку» позволяет изменить заполненные поля. IGDB и возможные дубли требуют отдельной проверки; автоматически ничего не объединяется.', columns: ['Игра', 'Проблема', 'id'], rows: examples });
   }
+  sections.push({ title: 'Последние 60 локальных карточек', note: 'Включая карточки без пропусков, для исправления уже внесённых сведений.', columns: ['Игра', 'Платформы', 'id'], rows: await recentCatalogEditors() });
   return {
     id: 'catalog', title: 'Карточки J2ME, Symbian и Android', at: new Date(), summary, sections,
     actions: [{ label: 'Добавить стартовый набор ещё раз', method: 'POST', path: '/v1/admin/catalog/mobile-seed', confirm: 'Добавить недостающие игры стартового набора Java ME и Symbian? Удалённые не вернутся.' }],

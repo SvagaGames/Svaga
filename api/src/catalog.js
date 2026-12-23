@@ -1,4 +1,6 @@
 import { parseQualityFields } from './catalog-quality.js';
+import { cardEditorAction, parseCardEdit } from './catalog-card-editor.js';
+import { mergeCardBlock, mergeReferenceBlock, MOVABLE, LOCK_TABLES } from './catalog-merge-guard.js';
 // Game catalog: IGDB proxy with DB cache, custom (user-added) games, platforms, translations.
 import { readFileSync } from 'node:fs';
 import {
@@ -1334,6 +1336,46 @@ app.put('/v1/admin/catalog/cards/:id', { preHandler: requireCreator }, async (re
   return publicGame(mapCustom(r.rows[0]));
 });
 
+// Full editor for local cards only: the form is versioned to avoid stale writes.
+app.get('/v1/admin/catalog/cards/:id/editor', { preHandler: requireCreator }, async (req) => {
+  const id = gameIdOf(req);
+  if (id < CUSTOM_ID_BASE || id > 2147483647) throw httpError(400, 'not_custom');
+  const r = await pool.query('SELECT * FROM custom_games WHERE id = $1', [id]);
+  if (!r.rowCount) throw httpError(404, 'not_found');
+  return { action: cardEditorAction(mapCustom(r.rows[0])) };
+});
+
+app.put('/v1/admin/catalog/cards/:id/edit', { preHandler: requireCreator }, async (req) => {
+  const id = gameIdOf(req);
+  if (id < CUSTOM_ID_BASE || id > 2147483647) throw httpError(400, 'not_custom');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const old = await client.query('SELECT * FROM custom_games WHERE id = $1 FOR UPDATE', [id]);
+    if (!old.rowCount) throw httpError(404, 'not_found');
+    let v;
+    try { v = parseCardEdit(req.body, mapCustom(old.rows[0])); }
+    catch (e) { throw httpError(e.message === 'catalog_card_changed' ? 409 : 400, e.message); }
+    const r = await client.query(
+      `UPDATE custom_games SET name = $2, name_norm = $3, release_date = $4::date, cover_url = $5,
+         summary = $6, genres = $7::text[], developers = $8::text[] WHERE id = $1 RETURNING *`,
+      [id, v.name, norm(v.name), v.releaseDate, v.coverUrl, v.summary, v.genres, v.developers]);
+    await client.query('COMMIT');
+    return publicGame(mapCustom(r.rows[0]));
+  } catch (e) { await client.query('ROLLBACK'); throw e; }
+  finally { client.release(); }
+});
+
+export async function recentCatalogEditors() {
+  const r = await pool.query(`SELECT c.* FROM custom_games c
+    WHERE NOT EXISTS (SELECT 1 FROM hidden_games h WHERE h.game_id = c.id)
+    ORDER BY c.id DESC LIMIT 60`);
+  return r.rows.map(row => {
+    const game = mapCustom(row);
+    return { cells: [game.name, game.platforms.join(', '), '#' + game.id], actions: [cardEditorAction(game)] };
+  });
+}
+
 /** For the Creator: how complete the cards of a platform are. */
 export async function platformQuality(platformId) {
   const rows = (await pool.query(
@@ -1355,7 +1397,7 @@ export async function platformQuality(platformId) {
     groups.set(k, [...(groups.get(k) ?? []), r]);
   }
   const dupes = [...groups.values()].filter((g) => g.length > 1);
-  const pick = (list) => list.slice(0, 40).map((r) => ({ id: r.id, name: r.name, custom: r.id >= CUSTOM_ID_BASE, year: r.release_date ? Number(String(r.release_date instanceof Date ? r.release_date.toISOString() : r.release_date).slice(0, 4)) : null }));
+  const pick = (list) => list.slice(0, 40).map((r) => ({ id: r.id, name: r.name, custom: r.id >= CUSTOM_ID_BASE, editor: r.id >= CUSTOM_ID_BASE ? cardEditorAction(mapCustom(r)) : null, year: r.release_date ? Number(String(r.release_date instanceof Date ? r.release_date.toISOString() : r.release_date).slice(0, 4)) : null }));
   return {
     total: rows.length, noYear: noYear.length, noCover: noCover.length, noText: noText.length, noDev: noDev.length, dupes: dupes.length,
     lists: { noYear: pick(noYear), noCover: pick(noCover), noText: pick(noText), noDev: pick(noDev), dupes: dupes.slice(0, 20).map((g) => pick(g)) },
@@ -1421,25 +1463,33 @@ app.post('/v1/admin/user-games/:id/keep', { preHandler: requireCreator }, async 
   return { ok: true };
 });
 
-/** Moves everything that points at the user game to the other one, then removes the user game. */
+/** Merge a verified duplicate only when no user records or unsupported references would be lost. */
 app.post('/v1/admin/user-games/:id/merge', { preHandler: requireCreator }, async (req) => {
   const id = gameIdOf(req);
   const into = Number(req.body?.intoId);
-  if (id < CUSTOM_ID_BASE) throw httpError(400, 'not_custom');
-  if (!Number.isInteger(into) || into <= 0 || into === id) throw httpError(400, 'invalid_target');
+  if (id < CUSTOM_ID_BASE || id > 2147483647) throw httpError(400, 'not_custom');
+  if (!Number.isInteger(into) || into <= 0 || into > 2147483647 || into === id) throw httpError(400, 'invalid_target');
+  // Check IGDB before entering the transaction. Never accept an arbitrary target ID.
+  const target = into < CUSTOM_ID_BASE ? (await gamesByIds([into]))[0] : null;
+  if (into < CUSTOM_ID_BASE && !target) throw httpError(404, 'not_found');
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    // libraries: keep the player's existing row for the target if there is one
-    await client.query(`DELETE FROM user_games a USING user_games b WHERE a.igdb_id = $1 AND b.igdb_id = $2 AND a.user_id = b.user_id`, [id, into]);
-    await client.query('UPDATE user_games SET igdb_id = $2 WHERE igdb_id = $1', [id, into]);
-    await client.query(`DELETE FROM user_playtime a USING user_playtime b WHERE a.igdb_id = $1 AND b.igdb_id = $2 AND a.user_id = b.user_id`, [id, into]);
-    await client.query('UPDATE user_playtime SET igdb_id = $2 WHERE igdb_id = $1', [id, into]);
-    await client.query(`DELETE FROM user_list_items a USING user_list_items b WHERE a.game_id = $1 AND b.game_id = $2 AND a.list_id = b.list_id`, [id, into]);
-    await client.query('UPDATE user_list_items SET game_id = $2 WHERE game_id = $1', [id, into]);
-    await client.query('UPDATE user_collection SET game_id = $2 WHERE game_id = $1', [id, into]);
-    await client.query('UPDATE game_comments SET game_id = $2 WHERE game_id = $1', [id, into]);
-    await client.query('UPDATE ru_translations SET game_id = $2 WHERE game_id = $1', [id, into]);
+    await client.query("SET LOCAL lock_timeout = '3s'");
+    // Prevent a concurrent write between the checks and the ID migration.
+    await client.query('LOCK TABLE ' + LOCK_TABLES.join(', ') + ' IN SHARE ROW EXCLUSIVE MODE');
+    const sourceRow = (await client.query('SELECT * FROM custom_games WHERE id = $1', [id])).rows[0];
+    if (!sourceRow) throw httpError(404, 'not_found');
+    const targetRow = into >= CUSTOM_ID_BASE ? (await client.query('SELECT * FROM custom_games WHERE id = $1', [into])).rows[0] : null;
+    const targetGame = targetRow ? mapCustom(targetRow) : target;
+    if (!targetGame || (await client.query('SELECT 1 FROM hidden_games WHERE game_id=$1', [into])).rowCount) throw httpError(404, 'not_found');
+    const block = mergeCardBlock(mapCustom(sourceRow), targetGame, !!(sourceRow.source || sourceRow.ext_id))
+      || await mergeReferenceBlock(client, id, into);
+    if (block) throw httpError(409, block);
+    // No DELETE of player records: a uniqueness conflict rolls back every update.
+    for (const [table, key] of MOVABLE) {
+      await client.query(`UPDATE ${table} SET ${key}=$2 WHERE ${key}=$1`, [id, into]);
+    }
     await client.query('DELETE FROM custom_games WHERE id = $1', [id]);
     await client.query('COMMIT');
   } catch (e) {
