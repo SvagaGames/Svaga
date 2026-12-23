@@ -12,6 +12,7 @@ import { app, pool, httpError, requireCreator, env, reqStats } from './core.js';
 import { bingoBalance, bingoSwap } from './flair.js';
 import { platformQuality, storyOrders, setStoryOrder, resetStoryOrder, applyMobileSeed } from './catalog.js';
 import { tellCreators } from './telegram.js';
+import { qualityRows } from './catalog-quality.js';
 
 const STARTED = Date.now();
 
@@ -129,11 +130,10 @@ async function catalogReport() {
     ];
     sections.push({ title: name, note: id === 34 ? 'Android: игры из IGDB, которые уже встречались игрокам Svaga Archive (у IGDB карточки полные).' : null, columns: ['Проверка', 'Игр'], rows });
     const examples = [
-      ...q.lists.noYear.slice(0, 15).map((g) => ({ cells: [g.name, 'нет года', `#${g.id}`] })),
-      ...q.lists.noCover.filter((g) => !q.lists.noYear.some((x) => x.id === g.id)).slice(0, 15).map((g) => ({ cells: [g.name, 'нет обложки', `#${g.id}`] })),
+      ...qualityRows(q.lists),
       ...q.lists.dupes.slice(0, 10).map((d) => ({ cells: [d.map((g) => g.name).join(' / '), 'дубль?', d.map((g) => `#${g.id}`).join(' ')], tone: 'red' })),
     ];
-    if (examples.length) sections.push({ title: `${name}: что поправить`, note: 'Номер — id игры: её можно открыть поиском в каталоге и исправить карточку.', columns: ['Игра', 'Проблема', 'id'], rows: examples });
+    if (examples.length) sections.push({ title: `${name}: что поправить`, note: '«Дополнить» заполняет только отсутствующие поля локальной карточки. IGDB и возможные дубли требуют отдельной проверки; автоматически ничего не объединяется.', columns: ['Игра', 'Проблема', 'id'], rows: examples });
   }
   return {
     id: 'catalog', title: 'Карточки J2ME, Symbian и Android', at: new Date(), summary, sections,

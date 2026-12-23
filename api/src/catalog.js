@@ -1,3 +1,4 @@
+import { parseQualityFields } from './catalog-quality.js';
 // Game catalog: IGDB proxy with DB cache, custom (user-added) games, platforms, translations.
 import { readFileSync } from 'node:fs';
 import {
@@ -1305,6 +1306,34 @@ export async function applyMobileSeed() {
   return { added, tagged };
 }
 
+// Fill missing fields only. Existing values, game ID, platforms and all user data stay untouched.
+app.put('/v1/admin/catalog/cards/:id', { preHandler: requireCreator }, async (req) => {
+  const id = gameIdOf(req);
+  if (id < CUSTOM_ID_BASE || id > 2147483647) throw httpError(400, 'not_custom');
+  let v;
+  try { v = parseQualityFields(req.body); }
+  catch (e) { throw httpError(400, e.message); }
+  const r = await pool.query(
+    `UPDATE custom_games SET
+       release_date = COALESCE(release_date, $2::date),
+       cover_url = COALESCE(NULLIF(cover_url, ''), $3::text, cover_url),
+       summary = COALESCE(NULLIF(summary, ''), $4::text, summary),
+       developers = CASE WHEN COALESCE(cardinality(developers), 0) = 0 AND $5::text[] IS NOT NULL THEN $5::text[] ELSE developers END
+     WHERE id = $1 AND (
+       (release_date IS NULL AND $2::date IS NOT NULL) OR
+       (COALESCE(cover_url, '') = '' AND $3::text IS NOT NULL) OR
+       (COALESCE(summary, '') = '' AND $4::text IS NOT NULL) OR
+       (COALESCE(cardinality(developers), 0) = 0 AND $5::text[] IS NOT NULL)
+     ) RETURNING *`,
+    [id, v.year, v.coverUrl, v.summary, v.developers]);
+  if (!r.rowCount) {
+    const exists = await pool.query('SELECT 1 FROM custom_games WHERE id = $1', [id]);
+    if (!exists.rowCount) throw httpError(404, 'not_found');
+    throw httpError(409, 'catalog_fields_already_filled');
+  }
+  return publicGame(mapCustom(r.rows[0]));
+});
+
 /** For the Creator: how complete the cards of a platform are. */
 export async function platformQuality(platformId) {
   const rows = (await pool.query(
@@ -1314,7 +1343,7 @@ export async function platformQuality(platformId) {
      SELECT gm.game_id, gm.name, make_date(gm.release_year, 1, 1), 'igdb', 'igdb', '{igdb}'::text[], '{igdb}'::text[]
        FROM game_meta gm
       WHERE gm.game_id < $3 AND ($2 = ANY(gm.platform_ids) OR gm.game_id IN (SELECT game_id FROM game_extra_platforms WHERE platform_id = $2))`,
-    [JSON.stringify([{ id: platformId }]), platformId, CUSTOM_ID_BASE]).catch(() => ({ rows: [] }))).rows;
+    [JSON.stringify([{ id: platformId }]), platformId, CUSTOM_ID_BASE])).rows;
   const miss = (f) => rows.filter(f);
   const noYear = miss((r) => !r.release_date);
   const noCover = miss((r) => !r.cover_url);
@@ -1326,10 +1355,10 @@ export async function platformQuality(platformId) {
     groups.set(k, [...(groups.get(k) ?? []), r]);
   }
   const dupes = [...groups.values()].filter((g) => g.length > 1);
-  const pick = (list) => list.slice(0, 40).map((r) => ({ id: r.id, name: r.name, year: r.release_date ? Number(String(r.release_date instanceof Date ? r.release_date.toISOString() : r.release_date).slice(0, 4)) : null }));
+  const pick = (list) => list.slice(0, 40).map((r) => ({ id: r.id, name: r.name, custom: r.id >= CUSTOM_ID_BASE, year: r.release_date ? Number(String(r.release_date instanceof Date ? r.release_date.toISOString() : r.release_date).slice(0, 4)) : null }));
   return {
     total: rows.length, noYear: noYear.length, noCover: noCover.length, noText: noText.length, noDev: noDev.length, dupes: dupes.length,
-    lists: { noYear: pick(noYear), noCover: pick(noCover), noText: pick(noText), dupes: dupes.slice(0, 20).map((g) => pick(g)) },
+    lists: { noYear: pick(noYear), noCover: pick(noCover), noText: pick(noText), noDev: pick(noDev), dupes: dupes.slice(0, 20).map((g) => pick(g)) },
   };
 }
 
